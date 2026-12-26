@@ -2,10 +2,10 @@
   <PropertyGroup>
     <KilnModId>korwerk-doorsense</KilnModId>
     <KilnModName>Korwerk DoorSense</KilnModName>
-    <Version>0.3.0-beta.1</Version>
+    <Version>0.4.0-alpha.1</Version>
     <DebugType>none</DebugType>
     <Authors>Korwerk</Authors>
-    <Description>Öffnet Basistüren für Spieler und schließt nach dem letzten Durchgang.</Description>
+    <Description>Steuert Basistüren für Spieler und Überlebende.</Description>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
     <PackageProjectUrl>https://github.com/Korwerk-Mods/enshrouded-doorsense</PackageProjectUrl>
     <KilnUpdatesRepository>Korwerk-Mods/enshrouded-doorsense</KilnUpdatesRepository>
@@ -13,7 +13,7 @@
     <KilnUpdatesAsset>korwerk-doorsense-{version}.zip</KilnUpdatesAsset>
     <KilnSide>server</KilnSide>
     <KilnClients>none</KilnClients>
-    <KilnServices>World;Queries;Blocks;Build;Gameplay;Players;Game</KilnServices>
+    <KilnServices>World;Queries;Blocks;Build;Gameplay;Players;Game;Saves;Items;Chat;Quests;Creatures;Network</KilnServices>
     <KilnBake>false</KilnBake>
   </PropertyGroup>
   <ItemGroup>

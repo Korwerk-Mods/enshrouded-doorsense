@@ -10,22 +10,51 @@ An unofficial Enshrouded community mod by Korwerk for Windows dedicated servers.
 
 ## Before you install
 
-**0.3.0-beta.1 is a preview. Multiplayer is unverified.** The previous prototype was tested with one player on dedicated server build 27410843, Steam client 27410447 and [Kiln 0.2.0-dev.33.34](https://github.com/frostdev-ops/kiln/releases/tag/v0.2.0-dev.33.34). This is the reference setup for the beta. Test on a separate copy before using an existing world.
+**0.4.0-alpha.1 is a prerelease.** One player tested dedicated server build 27410843, Steam client 27410447 and [Kiln 0.2.0-dev.33.36](https://github.com/frostdev-ops/kiln/releases/tag/v0.2.0-dev.33.36). Multiplayer remains unverified. Try the update on a separate copy first. Back up the world together with `enshrouded_server.json`, `kiln/config/`, `kiln/mods/` and `kiln/data/`. Saved door modes belong to the matching world revision.
 
 1. Stop the empty test server and back up the world, configuration and mods. Install the matching Kiln runtime on the server following the [Kiln instructions](https://frostdev.io/kiln/wiki/servers).
 2. Compare the ZIP's SHA-256 with the published checksum. Extract the ZIP once. Put the unopened `.kiln` file in `kiln/mods/` on the server. Remove older versions and other door controllers first.
-3. For a dry run, start the server with `DOORSENSE_DRY_RUN=1` in its environment. Approach a closed door, then step back several metres. Look for “würde öffnen” and “würde schließen” in the German server log. The door should stay closed.
+3. For a dry run, start the server with `DOORSENSE_DRY_RUN=1` in its environment. Approach a closed door, then step back several metres. Look for “würde öffnen” and “würde schließen” in the German server log. The door should stay closed. Kiln still tracks the world revision during a dry run. Replacing a door clears its old mode.
 4. Stop the empty server, unset the variable and restart. Check for “Automatik aktiv”. Walk through a door, move away and try manual interaction with **E**.
+
+## Choose a door mode
+
+You need permission to build, text chat enabled and a clear view of the door from within four metres. The mode controls who can trigger automatic opening. You can still use **E**. Wild animals and enemies never trigger a door.
+
+| Mode | Who opens the door automatically? |
+| --- | --- |
+| `players` | Players targeting the door with E. This is the default for unconfigured doors. |
+| `all` | Those players and the base’s survivors, including crafters |
+| `barn` | Players and tame animals whose home is in this base. Passing NPCs do not trigger the door. |
+| `animals` | Players, survivors and [tame animals](https://github.com/frostdev-ops/kiln/blob/v0.2.0-dev.33.34/docs/kiln/services/animals.md) whose home is in this base |
+| `survivors` | Only survivors who live in this base |
+| `manual` | Nobody |
+
+With **DoorSense Keys**, placing a door never opens a menu. To edit a door, equip the construction hammer and keep aiming at it until you choose. The prompt shows your actual bindings.
+
+- **Ctrl+F7** cycles from Manual to Players only, Players + NPCs, Players + tame animals, Players + NPCs + tame animals, then back to Manual.
+- **Ctrl+F8** opens the details. Under “This door” you can also select “NPCs only”. The next quick switch takes you to Manual. Press **Esc** to cancel.
+- Under “New doors”, select or clear your personal build preset. Holding a door or aiming the hammer away from an editable door takes you straight to the preset when you press **Ctrl+F8**.
+
+Without the add-on, a private chat prompt appears after you place a door or target one with the hammer. Click a mode with [Kiln chat](https://github.com/frostdev-ops/kiln/blob/v0.2.0-dev.33.34/docs/kiln/services/chat.md). Without Kiln, type the command shown with the prompt number and one mode, for example `/ds pick 7 all`. Use `/ds door` to show the prompt again. Only the latest door choice works, once, for 30 seconds. Put the hammer away before walking through.
+
+Use `/ds build manual` to set each door you place to manual. Substitute any mode or use `/ds build off` to return to individual selection. Your preset ends when you leave the server or spend two seconds without a hammer or door selected. Kiln [saves door modes with the world](https://github.com/frostdev-ops/kiln/blob/v0.2.0-dev.33.34/docs/kiln/services/saves.md). Check the mode again after replacing a door.
+
+## Prompts and shortcuts
+
+Use `/ds` to see your settings, `/ds display` to toggle automatic prompts and `/ds keys` to toggle server handling of shortcuts. With Kiln, find these settings and your build preset under **Server → DoorSense**.
+
+For shortcuts, install Kiln on your client and put the file from the separate **DoorSense Keys** ZIP in `kiln/mods/`. Rebind or clear shortcuts under **Key bindings → DoorSense**. **Ctrl+F9** toggles prompts. To uninstall, close the game and remove the keys package.
 
 ## Which doors respond?
 
-- Standard small and large crafted doors in a building zone need a clear line of sight and a matching interaction target. A door behind you can stay shut. Locked, secret and detected wired doors are excluded.
+- For players, standard small and large crafted doors in a building zone need a clear line of sight and a matching interaction target. A door behind you can stay shut. Locked, secret and detected wired doors are excluded.
 - Within 3 metres, nearby characters and animals can keep a door open. DoorSense waits about a second after the area clears. It only closes doors it opened itself and may leave them open if it loses track of the opener or door state.
 - Manual use takes priority. After closing a door by hand, leave the area before approaching again. Registered protection zones or protected objects can disable automation across the world. Avoid other mods that control doors or override interaction permissions.
 
 ## Updates and removal
 
-Check [GitHub Releases](https://github.com/Korwerk-Mods/enshrouded-doorsense/releases) for beta and stable builds. Back up first. Stop the empty server and replace the old file, then restart and repeat the checks. Remove the prototype `indy-door` manually because its ID differs. To uninstall, remove DoorSense while stopped and restart. Check manual doors after rejoining. To roll back, restore the previous compatible version and, if necessary, the matching backup.
+Check [GitHub Releases](https://github.com/Korwerk-Mods/enshrouded-doorsense/releases) for prereleases and checksums. Stop the empty server and wait for the final save. Back up the world, configuration, mods and Kiln data together. Replace the old file, restart and repeat the checks. Remove the prototype `indy-door` manually because its ID differs. To uninstall, remove DoorSense while stopped and restart. Check manual doors after rejoining. To roll back, restore the previous compatible version and, if necessary, the matching backup.
 
 [Report a problem](https://github.com/Korwerk-Mods/enshrouded-doorsense/issues) with game, Kiln and mod versions, door type, other mods and steps to reproduce. Omit private data and raw logs.
 

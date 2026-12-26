@@ -18,4 +18,6 @@ dotnet restore "$tests" --artifacts-path .local/build -p:NuGetAudit=true -p:NuGe
 dotnet test "$tests" -c Release --artifacts-path .local/build --no-restore
 dotnet build src/DoorSense.csproj -c Release --artifacts-path .local/build --no-restore \
   -t:KilnPack -p:KilnPackageOutputPath=../.local/dist
+dotnet build keys/DoorSenseKeys.csproj -c Release --artifacts-path .local/build -warnaserror \
+  -t:KilnPack -p:KilnPackageOutputPath=../.local/dist
 bash verify.sh
