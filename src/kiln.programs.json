@@ -1,0 +1,12 @@
+{
+  "format": 1,
+  "programs": {
+    "door": {
+      "flags": ["hostOnly"],
+      "without": ["InteractionLock", "LogicGraphNodeConnected", "InteractionKnowledgeLock"],
+      "otherRead": ["SelectedTargets", "ClientInteractionQuery"],
+      "read": ["InteractionOfferRuntime", "CurrentTransform"],
+      "write": ["DirectionalInteraction", "ServerToggleState"]
+    }
+  }
+}

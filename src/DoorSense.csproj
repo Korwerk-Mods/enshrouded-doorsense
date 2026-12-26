@@ -1,0 +1,23 @@
+<Project Sdk="Kiln.Sdk/0.2.0-dev.33.34">
+  <PropertyGroup>
+    <KilnModId>korwerk-doorsense</KilnModId>
+    <KilnModName>Korwerk DoorSense</KilnModName>
+    <Version>0.3.0-beta.1</Version>
+    <DebugType>none</DebugType>
+    <Authors>Korwerk</Authors>
+    <Description>Öffnet Basistüren für Spieler und schließt nach dem letzten Durchgang.</Description>
+    <PackageLicenseExpression>MIT</PackageLicenseExpression>
+    <PackageProjectUrl>https://github.com/Korwerk-Mods/enshrouded-doorsense</PackageProjectUrl>
+    <KilnUpdatesRepository>Korwerk-Mods/enshrouded-doorsense</KilnUpdatesRepository>
+    <KilnUpdatesChannel>prerelease</KilnUpdatesChannel>
+    <KilnUpdatesAsset>korwerk-doorsense-{version}.zip</KilnUpdatesAsset>
+    <KilnSide>server</KilnSide>
+    <KilnClients>none</KilnClients>
+    <KilnServices>World;Queries;Blocks;Build;Gameplay;Players;Game</KilnServices>
+    <KilnBake>false</KilnBake>
+  </PropertyGroup>
+  <ItemGroup>
+    <None Include="../LICENSE" Link="LICENSE" CopyToOutputDirectory="PreserveNewest" />
+    <InternalsVisibleTo Include="DoorSense.Tests" />
+  </ItemGroup>
+</Project>
