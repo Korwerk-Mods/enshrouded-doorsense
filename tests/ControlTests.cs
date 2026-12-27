@@ -13,6 +13,10 @@ public class KilnCollection;
 [Collection("Kiln")]
 public class ControlTests
 {
+    // In Kiln 33.37 kann die Namenssuche im Hintergrund beim ersten Harness
+    // mit MissCaches.Rearm auf die Initialisierung von Content warten und umgekehrt.
+    static ControlTests() => _ = Kiln.Content.Available;
+
     // Das TestKit bietet weder Weltprogramme noch Bauereignisse oder kiln.build.
     public sealed class ControlsOnly : DoorSense
     {
