@@ -4,7 +4,7 @@
     "door": {
       "flags": ["hostOnly"],
       "without": ["InteractionLock", "LogicGraphNodeConnected", "InteractionKnowledgeLock"],
-      "otherRead": ["SelectedTargets", "ClientInteractionQuery", "ActiveNpcStateSaved", "AnimalSaved"],
+      "otherRead": ["SelectedTargets", "ClientInteractionQuery", "ActiveNpcStateSaved", "AnimalSaved", "CurrentTransform"],
       "read": ["InteractionOfferRuntime", "CurrentTransform"],
       "write": ["DirectionalInteraction", "ServerToggleState"]
     }

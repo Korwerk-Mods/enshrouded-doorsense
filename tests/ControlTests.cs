@@ -24,6 +24,8 @@ public class ControlTests
     {
         internal override void RegisterWorld() { }
         internal override bool BuildAvailable => true;
+        internal Guid? Site;
+        internal override Guid? CurrentSite(Player player) => Site;
 
         // Das TestKit lässt AccountId auf 0. Jedes Testkonto braucht eine eindeutige ID.
         internal override (Player? Current, IReadOnlyList<Player> All) Roster(EntityId id)
@@ -103,6 +105,73 @@ public class ControlTests
         kiln.Step();
         kiln.Capabilities.ClearOverride("kiln.saves");
         Assert.False(kiln.As(mod, () => new DoorSense().GetBuilder(player).Keys));
+    }
+
+    [Fact]
+    public void SneakIsPersonalAndAGuestCannotCloseTheBase()
+    {
+        using var kiln = new KilnHarness();
+        var mod = kiln.Load<ControlsOnly>(new("korwerk-doorsense"));
+        var guest = kiln.Players.Join("Gast");
+        var ada = kiln.Players.Join("Ada", rights: PlayerPermissions.EditBase);
+        kiln.Step();
+        guest.Say("/ds sneak");
+        ada.Say("/ds sneak");
+        kiln.Step();
+        Assert.Contains(guest.Chat, line => line.Text.Contains("sneak on"));
+        Assert.Contains(ada.Chat, line => line.Text.Contains("sneak on"));
+        var controls = new ControlsOnly();
+        var person = kiln.As(mod, () => controls.Roster(guest.Entity).Current!);
+        Assert.False(controls.PausesOpening(person, true));
+        Assert.True(controls.ToggleSneak(person));
+        Assert.True(controls.PausesOpening(person, true));
+        Assert.True(controls.PausesOpening(person, null));
+        Assert.False(controls.PausesOpening(person, false));
+        Assert.False(controls.PausesOpening(person with { JoinedStep = person.JoinedStep + 1 }, true));
+        Assert.True(controls.Occupied([(person.Entity, ModeTests.Door.Position)], ModeTests.Door));
+        guest.Say("/ds close");
+        ada.Say("/ds sneak");
+        kiln.Step();
+        Assert.Contains(guest.Chat, line => line.Text.Contains("Baurecht"));
+        Assert.DoesNotContain(guest.Chat, line => line.Text.Contains("sneak off"));
+        Assert.Contains(ada.Chat, line => line.Text.Contains("sneak off"));
+    }
+
+    [Fact]
+    public void CloseChecksTheCallersBaseAndRightsAgainAtEachDoor()
+    {
+        using var kiln = new KilnHarness();
+        var mod = kiln.Load<ControlsOnly>(new("korwerk-doorsense"));
+        var ada = kiln.Players.Join("Ada", rights: PlayerPermissions.EditBase);
+        var guest = kiln.Players.Join("Gast");
+        kiln.Step();
+        var controls = new ControlsOnly();
+        var site = Guid.NewGuid();
+        var neighbour = Guid.NewGuid();
+        var player = kiln.As(mod, () => controls.Roster(ada.Entity).Current!);
+        ada.Say("/ds close");
+        kiln.Step();
+        Assert.Contains(ada.Chat, line => line.Text.Contains("Baurecht"));
+        Assert.False(controls.RequestClose(player));
+        controls.Site = site;
+        guest.Say("/ds close");
+        kiln.Step();
+        Assert.Contains(guest.Chat, line => line.Text.Contains("Baurecht"));
+        bool Requested(Guid? home, Player[] roster, Mode mode = Mode.Players) =>
+            !controls.CloseRequester(home, roster, ModeTests.Door, _ => mode).IsNone;
+        Assert.False(Requested(site, [player]));
+        Assert.True(controls.RequestClose(player));
+        Assert.True(Requested(site, [player]));
+        Assert.False(Requested(site, [player], Mode.Manual));
+        Assert.False(Requested(neighbour, [player]));
+        Assert.False(Requested(Guid.Empty, [player]));
+        Assert.False(Requested(null, [player]));
+        Assert.False(Requested(site, []));
+        Assert.False(Requested(site, [player with { Permissions = default }]));
+        Assert.False(Requested(site, [player with { JoinedStep = player.JoinedStep + 1 }]));
+        controls.Site = neighbour;
+        Assert.False(Requested(site, [player]));
+        Assert.False(Requested(neighbour, [player]));
     }
 
     [Fact]

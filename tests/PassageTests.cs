@@ -22,6 +22,63 @@ public class PassageTests
     }
 
     [Fact]
+    public void CloseOnlySkipsTheTimerForAConfirmedEmptyPassage()
+    {
+        var entry = new DoorSense.Entry(Door, 0, 0);
+        var owner = new DoorSense.Opener(new(7), new Player { Entity = new(7) });
+        Assert.True(entry.Run.Plan(1, true, false, true, true));
+        entry.Run.Confirm(1, true, true);
+        entry.Opener = owner;
+        Assert.Null(mod.Plan(entry, 2, 10, true, true, true, owner, 7, false, true));
+        Assert.Null(mod.Plan(entry, 3, 10, true, true, false, owner, 7, false));
+        var close = mod.Plan(entry, 4, 10, true, true, false, owner, 7, false, true);
+        Assert.NotNull(close);
+        Assert.False(close.Open);
+        Assert.Null(mod.Plan(entry, 4, 10, true, true, false, owner, 7, false, true));
+
+        var manual = new DoorSense.Entry(Door, 4, 4);
+        Assert.Null(mod.Plan(manual, 5, 10, true, true, false, null, 7, false, true));
+        Assert.Equal(Phase.Stopped, manual.Run.State);
+        var changed = new DoorSense.Entry(Door, 1, 1);
+        changed.Run.Adopt();
+        Assert.Null(mod.Plan(changed, 5, 10, false, true, false, owner, 7, false, true));
+    }
+
+    [Fact]
+    public void RecheckJustBeforeWritingDetectsReturningOrMissingActorsAndAMovingCaller()
+    {
+        var entry = new DoorSense.Entry(Door, 0, 0);
+        var caller = new EntityId(7);
+        var visitor = new EntityId(8);
+        var far = new WorldPosition(5, 0, 0);
+        var close = new DoorSense.Order(entry, new(visitor, new Player { Entity = visitor }), 7, false, 10, false)
+        {
+            Requester = caller,
+            Actors = [(Door.Entity, Door.Position), (caller, far), (visitor, far)]
+        };
+        bool Clear(WorldPosition? person, WorldPosition? builder) => mod.CanWrite(default, close, Door.Position,
+            (_, id) => id == caller ? builder : id == visitor ? person : null);
+        Assert.True(Clear(far, far));
+        Assert.False(Clear(Door.Position, far));
+        Assert.False(Clear(new(3, 0, 0), far));
+        Assert.False(Clear(null, far));
+        Assert.False(Clear(new(double.NaN, 0, 0), far));
+        Assert.False(Clear(far, null));
+        Assert.False(Clear(far, new(5.1, 0, 0)));
+        Assert.False(mod.CanWrite(default, close, far, (_, _) => far));
+        close.Actors = [(visitor, far)];
+        Assert.False(Clear(far, far));
+        close.Requester = EntityId.None;
+        Assert.True(Clear(far, far));
+        Assert.False(Clear(Door.Position, far));
+        close.Actors = [];
+        Assert.False(Clear(far, far));
+        close.Actors = null;
+        Assert.False(Clear(far, far));
+        Assert.True(mod.CanWrite(default, close with { Open = true }, Door.Position, (_, _) => null));
+    }
+
+    [Fact]
     public void ManualCloseRequiresAnEmptyThresholdBeforeTheNextApproach()
     {
         var p = new Passage();

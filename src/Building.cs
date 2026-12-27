@@ -31,7 +31,6 @@ public partial class DoorSense
         internal Choice? Prompt;
         internal EntityId? LastTarget;
         internal long? NextHint;
-        internal bool HoldingHammer => LastTarget.HasValue;
         internal bool Display = true;
         internal bool Keys = true;
     }
@@ -181,9 +180,11 @@ public partial class DoorSense
         }
     }
 
+    internal static bool MayManage(BaseBuildAnswer answer) =>
+        answer is BaseBuildAnswer.Owner or BaseBuildAnswer.Member or BaseBuildAnswer.Unowned;
+
     internal static bool CanEdit(BaseBuildAnswer answer, WorldPosition from, WorldPosition at, bool visible) =>
-        answer is BaseBuildAnswer.Owner or BaseBuildAnswer.Member or BaseBuildAnswer.Unowned &&
-        visible && Inside(from, at, 4);
+        MayManage(answer) && visible && Inside(from, at, 4);
 
     private static bool Editable(Player player, PlacedProp door) =>
         Storage && Bases.MayBuildAvailable && Build.Available && Players.Available &&

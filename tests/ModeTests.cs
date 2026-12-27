@@ -519,26 +519,31 @@ public class ModeTests
     }
 
     [Fact]
-    public void HammerAlsoPausesAVisitorWithoutBuildRights()
+    public void GuestHammerOnlyFiltersTheGuestsOwnTarget()
     {
         var guest = Builder with { Permissions = PlayerPermissions.AccessInventories };
         var mod = new DoorSense();
         Assert.False(DoorSense.BuilderRights(guest, [guest]));
-        Assert.True(mod.HoldingHammer(guest.Entity, _ => "Tool_Quickbuilder_Hammer"));
-        Assert.False(mod.HoldingHammer(guest.Entity, _ => "Weapon_Hammer"));
+        Assert.Equal(Door.Entity, mod.HammerFocus(guest.Entity, _ => "Tool_Quickbuilder_Hammer", _ => Door.Entity));
+        Assert.True(mod.HammerFocus(guest.Entity, _ => "Weapon_Hammer", _ => Door.Entity).IsNone);
+        Assert.False(mod.Paused(Door, (_, _) => true));
     }
 
     [Fact]
-    public void HammerPausesAutomaticOpeningEvenBetweenTargets()
+    public void HammerPausesJustTheEditableTargetEvenWithoutPrompts()
     {
-        var builder = new DoorSense.Builder(new Player());
-        Assert.False(builder.HoldingHammer);
+        var mod = new DoorSense();
+        var builder = mod.GetBuilder(Builder);
+        builder.Display = false;
+        Assert.False(mod.Paused(Door, (_, _) => true));
         builder.LastTarget = EntityId.None;
-        Assert.True(builder.HoldingHammer);
-        builder.LastTarget = new(7314);
-        Assert.True(builder.HoldingHammer);
+        Assert.False(mod.Paused(Door, (_, _) => true));
+        builder.LastTarget = Door.Entity;
+        Assert.True(mod.Paused(Door, (p, d) => p == Builder && d == Door));
+        Assert.False(mod.Paused(Door, (_, _) => false));
+        Assert.False(mod.Paused(Door with { Entity = new(7314) }, (_, _) => true));
         builder.LastTarget = null;
-        Assert.False(builder.HoldingHammer);
+        Assert.False(mod.Paused(Door, (_, _) => true));
     }
 
     [Fact]

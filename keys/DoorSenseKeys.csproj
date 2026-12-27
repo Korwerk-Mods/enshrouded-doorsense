@@ -2,7 +2,7 @@
   <PropertyGroup>
     <KilnModId>korwerk-doorsense-keys</KilnModId>
     <KilnModName>DoorSense Keys</KilnModName>
-    <Version>0.5.0-alpha.2</Version>
+    <Version>0.6.0</Version>
     <KilnApiVersion>0.2.79</KilnApiVersion>
     <Authors>Korwerk</Authors>
     <Description>Optionale Tastenkürzel für DoorSense.</Description>

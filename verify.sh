@@ -2,7 +2,7 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 export LC_ALL=C
-version=0.5.0-alpha.2
+version=0.6.0
 base=korwerk-doorsense-$version
 mod=.local/dist/$base.kiln
 zip=.local/dist/$base.zip

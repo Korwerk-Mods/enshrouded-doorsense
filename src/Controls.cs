@@ -49,7 +49,7 @@ public partial class DoorSense
     private void RegisterControls()
     {
         hints = DoorHint.Open();
-        Commands.Register("ds", Command, description: "DoorSense: /ds door, /ds build, /ds display, /ds keys");
+        Commands.Register("ds", Command, description: "DoorSense: /ds sneak, /ds close, /ds door, /ds build, /ds display, /ds keys");
         if (!ServerUi.Available) return;
         window = ServerUi.Register(new ServerWindow
         {
@@ -106,8 +106,16 @@ public partial class DoorSense
     {
         if (!Chat.Available || !BuildAvailable || !ctx.Source.IsPlayer) return;
         var id = ctx.Source.Player;
-        if (BuilderFor(id) is not { } b) { ctx.Reply(Denied); return; }
         var args = ctx.Args;
+        if (args is ["sneak"])
+        {
+            var (player, all) = Roster(id);
+            if (player == null || !SamePlayer(player, all)) { ctx.Reply(Denied); return; }
+            ctx.Reply(ToggleSneak(player) ? "DoorSense · sneak on · Beim Schleichen pausiert / Paused while sneaking"
+                : "DoorSense · sneak off · Schleichen öffnet wieder / Sneaking can open doors");
+            return;
+        }
+        if (BuilderFor(id) is not { } b) { ctx.Reply(Denied); return; }
         if (args is ["key", var action, ..])
         {
             long request = 0;
@@ -133,6 +141,11 @@ public partial class DoorSense
         }
         switch (args)
         {
+            case ["close"]:
+                if (!RequestClose(b.Player)) { ctx.Reply(Denied); return; }
+                Feedback(b, dry ? "Trockenlauf / Dry run" :
+                    "Prüfe freie Türen dieser Basis. / Checking clear doors in this base.");
+                return;
             case ["pick", var number, var text] when int.TryParse(number, out var n) &&
                 ParsePreset(text, out var selected) && selected is { } mode:
                 Pick(b, n, mode);
@@ -149,7 +162,7 @@ public partial class DoorSense
             case ["display"]: PreferencesFor(b, !b.Display, b.Keys); break;
             case ["keys"]: PreferencesFor(b, b.Display, !b.Keys); break;
             default:
-                Chat.Tell(id, "/ds door · /ds build players|all|barn|survivors|animals|manual|off · /ds display · /ds keys");
+                Chat.Tell(id, "/ds sneak · /ds close · /ds door · /ds build players|all|barn|survivors|animals|manual|off · /ds display · /ds keys");
                 break;
         }
         Feedback(b, Status(b));

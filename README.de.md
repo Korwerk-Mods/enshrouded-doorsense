@@ -8,7 +8,7 @@ DoorSense ist eine inoffizielle Community-Mod von Korwerk für Enshrouded. Sie l
 
 ## Installation
 
-**0.5.0-alpha.2 ist eine Vorabversion.** Beide Pakete setzen mindestens Mod-API 0.2.79 voraus. Die Serverkonfiguration haben wir mit 0.5.0-alpha.1 und [Kiln 33.37](https://github.com/frostdev-ops/kiln/releases/tag/v0.2.0-dev.33.37) im Trockenlauf geprüft. Der Mehrspielerbetrieb ist ungeprüft. Probiere den Wechsel zuerst auf einer Testkopie aus. Sichere neben der Welt auch `enshrouded_server.json` sowie `kiln/config/`, `kiln/mods/` und `kiln/data/`. Die Türmodi gehören zum jeweiligen Weltstand.
+Beide Pakete von **DoorSense 0.6.0** setzen mindestens Mod-API 0.2.79 voraus. Die Serverkonfiguration haben wir mit 0.5.0-alpha.1 und [Kiln 33.37](https://github.com/frostdev-ops/kiln/releases/tag/v0.2.0-dev.33.37) im Trockenlauf geprüft. Der Mehrspielerbetrieb ist ungeprüft. Probiere den Wechsel zuerst auf einer Testkopie aus. Sichere neben der Welt auch `enshrouded_server.json` sowie `kiln/config/`, `kiln/mods/` und `kiln/data/`. Die Türmodi gehören zum jeweiligen Weltstand.
 
 1. Stoppe den leeren Testserver. Sichere Welt, Konfiguration und Mods. Installiere auf dem Server die passende Laufzeitumgebung nach der [Kiln-Anleitung](https://frostdev.io/kiln/wiki/servers).
 2. Vergleiche die SHA-256 des ZIPs mit der veröffentlichten Prüfsumme. Entpacke das ZIP einmal und lege die geschlossene Datei mit der Endung `.kiln` in `kiln/mods/`. Entferne vorher ältere Versionen und andere Türmods.
@@ -55,9 +55,19 @@ Mit **DoorSense Keys** kannst du Türen ohne Unterbrechung bauen. Um eine Tür e
 
 Beide **Bewässerungsschleusen** beginnen im Modus „Manuell“. Die Bauvorgabe gilt für sie nicht. Willst du eine Schleuse automatisieren, ziele mit dem Bauhammer auf sie und drücke **Strg+F7** für „Nur Spieler“ oder wähle mit **Strg+F8** den Modus unter „Diese Tür“.
 
-Ohne das Zusatzpaket siehst du die Auswahl nach dem Setzen einer Tür oder beim Zielen mit dem Bauhammer im Chat. Mit [Kiln-Chat](https://github.com/frostdev-ops/kiln/blob/v0.2.0-dev.33.34/docs/kiln/services/chat.md) kannst du einen Modus anklicken. Ohne Kiln tippst du den angezeigten Befehl mit der Nummer und einem Modus ein, etwa `/ds pick 7 all`. Mit `/ds door` rufst du die Auswahl am Hammerziel erneut auf. Jede Türauswahl gilt einmal und höchstens 30 Sekunden. Die nächste ersetzt die vorige. Lege den Hammer vor dem Durchgehen wieder weg.
+Ohne das Zusatzpaket siehst du die Auswahl nach dem Setzen einer Tür oder beim Zielen mit dem Bauhammer im Chat. Mit [Kiln-Chat](https://github.com/frostdev-ops/kiln/blob/v0.2.0-dev.33.34/docs/kiln/services/chat.md) kannst du einen Modus anklicken. Ohne Kiln tippst du den angezeigten Befehl mit der Nummer und einem Modus ein, etwa `/ds pick 7 all`. Mit `/ds door` rufst du die Auswahl am Hammerziel erneut auf. Jede Türauswahl gilt einmal und höchstens 30 Sekunden. Die nächste ersetzt die vorige.
 
 Mit `/ds build manual` stellst du alle Türen, die du jetzt baust, auf Handbetrieb. Du kannst jeden Modus einsetzen. Mit `/ds build off` kehrst du zur Einzelwahl zurück. Die Vorgabe gilt nur für dich. Wechselst du auf einen anderen Gegenstand oder einen leeren Platz, hast du zwei Sekunden Zeit, wieder Hammer oder Tür zu wählen. Danach oder beim Verlassen des Servers endet die Vorgabe. Den Modus der einzelnen Tür speichert Kiln [mit der Welt](https://github.com/frostdev-ops/kiln/blob/v0.2.0-dev.33.34/docs/kiln/services/saves.md). Prüfe ihn nach einem Ersatzbau erneut.
+
+## Bauen, Schleichen und Aufbrechen
+
+**Bauhammer.** Zielst du auf eine Tür, die du bearbeiten darfst, pausiert dort das automatische Öffnen und Schließen. Andere Türen reagieren weiter. Zum Durchgehen kannst du wegzielen oder **E** drücken. Auch das Abbauen bleibt möglich. Der Server prüft das Abbauziel und ersatzweise das Interaktionsziel. Für Abstand und Sicht zählt deine Figur. Eine getrennte Position und Sichtlinie der Baukamera kann die Mod nicht verlässlich prüfen.
+
+**`/ds sneak`** schaltet die Schleichoption für dich bis zum Verlassen des Servers ein oder wieder aus. Auch Gäste können sie nutzen. Bei „sneak on“ löst du im Schleichen keine Öffnung aus. Andere Figuren können die Tür weiterhin öffnen. Solange du in der Schwelle stehst, hältst du sie offen.
+
+**`/ds close`** überspringt einmal die Wartezeit für freie Türen deiner aktuellen Basis. Du brauchst dort Baurecht. Der Befehl gilt nur für bestätigte automatische Öffnungen. Von Hand geöffnete Türen, der Modus „Manuell“, geschützte Türen und unklare Durchgänge bleiben ausgenommen. Eine belegte Tür folgt nach dem Weggehen wieder ihrer normalen Wartezeit.
+
+Kiln zählt überlappende Altarbereiche als eine Basis. Die Doppeltür aus borealem Holz hat einen gemeinsamen Zustand für beide Flügel. Zwei einzeln gebaute Türen bleiben unabhängig.
 
 ## Anzeige und Tasten
 
@@ -98,7 +108,7 @@ Bei der [Updatesuche in Kiln 33.37](https://github.com/frostdev-ops/kiln/blob/v0
 
 Verwende das ZIP ohne `-keys` im Namen. Im Serverlog muss nach dem Wechsel `korwerk-doorsense` mit der gewählten Version laden.
 
-Unter [GitHub Releases](https://github.com/Korwerk-Mods/enshrouded-doorsense/releases) findest du die Vorabversionen und ihre Prüfsummen. Stoppe zuerst den leeren Server und warte, bis er alle Daten gespeichert hat. Sichere dann Welt, Konfiguration, Mods und Kiln-Daten gemeinsam. Tausche die Datei aus und wiederhole nach dem Neustart die Kontrolle. Entferne den Prototyp `indy-door` von Hand, weil er eine andere Mod-ID hat.
+Unter [GitHub Releases](https://github.com/Korwerk-Mods/enshrouded-doorsense/releases) findest du die Versionen und ihre Prüfsummen. Stoppe zuerst den leeren Server und warte, bis er alle Daten gespeichert hat. Sichere dann Welt, Konfiguration, Mods und Kiln-Daten gemeinsam. Tausche die Datei aus und wiederhole nach dem Neustart die Kontrolle. Entferne den Prototyp `indy-door` von Hand, weil er eine andere Mod-ID hat.
 
 Zum Deinstallieren entfernst du DoorSense bei gestopptem Server. Prüfe nach Neustart und Beitritt die Handbedienung. Für einen Rückwechsel installierst du die letzte passende Version und spielst bei Bedarf die zugehörige Sicherung ein.
 

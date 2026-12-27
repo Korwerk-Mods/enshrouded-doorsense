@@ -10,7 +10,7 @@ An unofficial Enshrouded community mod by Korwerk for Windows dedicated servers.
 
 ## Before you install
 
-**0.5.0-alpha.2 is a prerelease.** Both packages require mod API 0.2.79 or later. We checked the server configuration in a dry run with 0.5.0-alpha.1 and [Kiln 33.37](https://github.com/frostdev-ops/kiln/releases/tag/v0.2.0-dev.33.37). Multiplayer remains unverified. Try the update on a separate copy first. Back up the world together with `enshrouded_server.json`, `kiln/config/`, `kiln/mods/` and `kiln/data/`. Saved door modes belong to the matching world revision.
+Both **DoorSense 0.6.0** packages require mod API 0.2.79 or later. We checked the server configuration in a dry run with 0.5.0-alpha.1 and [Kiln 33.37](https://github.com/frostdev-ops/kiln/releases/tag/v0.2.0-dev.33.37). Multiplayer remains unverified. Try the update on a separate copy first. Back up the world together with `enshrouded_server.json`, `kiln/config/`, `kiln/mods/` and `kiln/data/`. Saved door modes belong to the matching world revision.
 
 1. Stop the empty test server and back up the world, configuration and mods. Install the matching Kiln runtime on the server following the [Kiln instructions](https://frostdev.io/kiln/wiki/servers).
 2. Compare the ZIP's SHA-256 with the published checksum. Extract the ZIP once. Put the unopened `.kiln` file in `kiln/mods/` on the server. Remove older versions and other door controllers first.
@@ -55,11 +55,21 @@ With **DoorSense Keys**, placing a door never opens a menu. To edit a door, equi
 - **Ctrl+F8** opens the details. Under “This door” you can also select “NPCs only”. The next quick switch takes you to Manual. Press **Esc** to cancel.
 - Under “New doors”, select or clear your personal build preset. Holding a door or aiming the hammer away from an editable door takes you straight to the preset when you press **Ctrl+F8**.
 
-Without the add-on, a private chat prompt appears after you place a door or target one with the hammer. Click a mode with [Kiln chat](https://github.com/frostdev-ops/kiln/blob/v0.2.0-dev.33.34/docs/kiln/services/chat.md). Without Kiln, type the command shown with the prompt number and one mode, for example `/ds pick 7 all`. Use `/ds door` to show the prompt again. Only the latest door choice works, once, for 30 seconds. Put the hammer away before walking through.
+Without the add-on, a private chat prompt appears after you place a door or target one with the hammer. Click a mode with [Kiln chat](https://github.com/frostdev-ops/kiln/blob/v0.2.0-dev.33.34/docs/kiln/services/chat.md). Without Kiln, type the command shown with the prompt number and one mode, for example `/ds pick 7 all`. Use `/ds door` to show the prompt again. Only the latest door choice works, once, for 30 seconds.
 
 Use `/ds build manual` to set each door you place to manual. Substitute any mode or use `/ds build off` to return to individual selection. Your preset ends when you leave the server or spend two seconds without a hammer or door selected. Kiln [saves door modes with the world](https://github.com/frostdev-ops/kiln/blob/v0.2.0-dev.33.34/docs/kiln/services/saves.md). Check the mode again after replacing a door.
 
 Both **irrigation gates** start in Manual mode and ignore your build preset. To enable automation for one gate, aim the hammer at it and press **Ctrl+F7** for Players only or choose a mode under “This door” with **Ctrl+F8**.
+
+## Building, sneaking and leaving your base
+
+**Construction hammer.** Aim at a door you can edit to pause automatic opening and closing for that door. Other doors keep working. Look away or use **E** to pass through. You can still dismantle the door. The server checks your dismantle target first, then your interaction target. Distance and line of sight use your character because the server cannot reliably verify a separate build camera and its view.
+
+**`/ds sneak`** toggles a personal setting until you leave the server. Guests can use it too. With “sneak on”, you won't trigger doors while crouching. Others can still open them. Standing in the doorway keeps it open.
+
+**`/ds close`** skips the closing delay once for clear doors in your current base. You need permission to build there. Only confirmed automatic openings qualify. Doors opened by hand, doors in Manual mode, protected doors and uncertain passages are excluded. Occupied doors still wait for the usual delay once everyone leaves.
+
+Kiln treats overlapping altar zones as one base. Both leaves of the boreal wood double door share one state. Two separately built doors remain independent.
 
 ## Prompts and shortcuts
 
@@ -95,7 +105,7 @@ To roll back, close the game. Select the previous profile version or import the 
 
 Use the ZIP without `-keys` in the name. After the update, check the server log for `korwerk-doorsense` loading at the selected version.
 
-Check [GitHub Releases](https://github.com/Korwerk-Mods/enshrouded-doorsense/releases) for prereleases and checksums. Stop the empty server and wait for the final save. Back up the world, configuration, mods and Kiln data together. Replace the old file, restart and repeat the checks. Remove the prototype `indy-door` manually because its ID differs. To uninstall, remove DoorSense while stopped and restart. Check manual doors after rejoining. To roll back, restore the previous compatible version and, if necessary, the matching backup.
+Check [GitHub Releases](https://github.com/Korwerk-Mods/enshrouded-doorsense/releases) for releases and checksums. Stop the empty server and wait for the final save. Back up the world, configuration, mods and Kiln data together. Replace the old file, restart and repeat the checks. Remove the prototype `indy-door` manually because its ID differs. To uninstall, remove DoorSense while stopped and restart. Check manual doors after rejoining. To roll back, restore the previous compatible version and, if necessary, the matching backup.
 
 [Report a problem](https://github.com/Korwerk-Mods/enshrouded-doorsense/issues) with game, Kiln and mod versions, door type, other mods and steps to reproduce. Omit private data and raw logs.
 

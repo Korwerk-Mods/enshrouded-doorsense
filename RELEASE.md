@@ -1,5 +1,17 @@
 # DoorSense – Smart Automatic Doors
 
+## 0.6.0 · English
+
+The construction hammer now pauses only the door you target. Use `/ds sneak` to walk past doors while crouching without opening them. With build rights, `/ds close` skips the wait for clear, automatically opened doors in your base. Doors opened by hand stay open.
+
+Both commands work in chat without Keys. Restart the empty server after replacing the mod so Kiln loads the new world program declaration. See [installation and limits](README.md#building-sneaking-and-leaving-your-base).
+
+## 0.6.0 · Deutsch
+
+Mit dem Bauhammer pausierst du nur die Tür, auf die du zielst. Mit `/ds sneak` kannst du an Türen vorbeischleichen, ohne sie zu öffnen. Hast du Baurecht, überspringt `/ds close` die Wartezeit für freie, automatisch geöffnete Türen deiner Basis. Von Hand geöffnete Türen bleiben offen.
+
+Beide Befehle funktionieren im Chat ohne Keys. Starte den leeren Server nach dem Austausch der Mod neu, damit Kiln die geänderten Zugriffe auf die Spielwelt übernimmt. Die [Anleitung](README.de.md#bauen-schleichen-und-aufbrechen) erklärt die Grenzen.
+
 ## 0.5.0-alpha.2 · English
 
 DoorSense Keys now tells Kiln which GitHub ZIP to look for. If you use shortcuts, [update Keys once by hand](README.md#doorsense-keys-on-the-client) and import it into the Library for future notices. The server still uses its own ZIP. Door behaviour and controls are unchanged.
