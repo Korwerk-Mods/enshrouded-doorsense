@@ -1,5 +1,17 @@
 # DoorSense – Smart Automatic Doors
 
+## 0.4.0-alpha.3 · English
+
+This maintenance release keeps the same door modes and controls. The server checks that Kiln can store player preferences before reading or writing them. Players still need no download. [DoorSense Keys remains optional](README.md).
+
+Both packages use SDK 33.37 and require mod API 0.2.79 or later. The in-game test targets Kiln 33.37 only. Checks on 33.36 are offline only and cover the server DLL and both manifests. They cannot verify client input or window rendering. Multiplayer remains unverified.
+
+## 0.4.0-alpha.3 · Deutsch
+
+Türmodi und Bedienung bleiben in dieser Wartungsversion gleich. Bevor der Server persönliche Einstellungen liest oder schreibt, prüft er, ob Kiln den Speicherdienst anbietet. Spieler brauchen weiterhin keinen Download. [DoorSense Keys bleibt optional](README.de.md).
+
+Beide Pakete verwenden das SDK 33.37 und setzen mindestens Mod-API 0.2.79 voraus. Die Spielprobe ist nur für Kiln 33.37 vorgesehen. Für 33.36 prüfen wir die Server-DLL und beide Manifeste ausschließlich offline. Damit bleiben Tasteneingaben und die Fensteranzeige auf dem Client ungeprüft. Der Mehrspielertest steht aus.
+
 ## 0.4.0-alpha.2 · English
 
 Doors can now open before the **E** prompt appears. Walk straight towards the door and look at it. Swinging doors open away from you. Small doors can open from 2.8 metres and large doors from 3.4 metres. The two huge gates use your speed to extend that range to at most 6 metres. They can still slow you down.

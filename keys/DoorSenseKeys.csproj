@@ -1,8 +1,9 @@
-<Project Sdk="Kiln.Sdk/0.2.0-dev.33.34">
+<Project Sdk="Kiln.Sdk/0.2.0-dev.33.37">
   <PropertyGroup>
     <KilnModId>korwerk-doorsense-keys</KilnModId>
     <KilnModName>DoorSense Keys</KilnModName>
-    <Version>0.4.0-alpha.2</Version>
+    <Version>0.4.0-alpha.3</Version>
+    <KilnApiVersion>0.2.79</KilnApiVersion>
     <Authors>Korwerk</Authors>
     <Description>Optionale Tastenkürzel für DoorSense.</Description>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>

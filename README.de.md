@@ -8,7 +8,7 @@ DoorSense ist eine inoffizielle Community-Mod von Korwerk für Enshrouded. Sie l
 
 ## Installation
 
-**0.4.0-alpha.2 ist eine Vorabversion.** Ein Spieler prüfte die Änderungen während der Entwicklung mit Serverbuild 27410843, Steam-Client 27410447 und [Kiln 0.2.0-dev.33.36](https://github.com/frostdev-ops/kiln/releases/tag/v0.2.0-dev.33.36). Der Mehrspielertest steht aus. Probiere den Wechsel zuerst auf einer Testkopie aus. Sichere neben der Welt auch `enshrouded_server.json` sowie `kiln/config/`, `kiln/mods/` und `kiln/data/`. Die Türmodi gehören zum jeweiligen Weltstand.
+**0.4.0-alpha.3 ist eine Vorabversion.** Beide Pakete setzen mindestens Mod-API 0.2.79 voraus. Für die Spielprobe ist [Kiln 33.37](https://github.com/frostdev-ops/kiln/releases/tag/v0.2.0-dev.33.37) vorgesehen. Für 33.36 beschränkt sich die Prüfung auf Offline-Tests. Der Mehrspielertest steht aus. Probiere den Wechsel zuerst auf einer Testkopie aus. Sichere neben der Welt auch `enshrouded_server.json` sowie `kiln/config/`, `kiln/mods/` und `kiln/data/`. Die Türmodi gehören zum jeweiligen Weltstand.
 
 1. Stoppe den leeren Testserver. Sichere Welt, Konfiguration und Mods. Installiere auf dem Server die passende Laufzeitumgebung nach der [Kiln-Anleitung](https://frostdev.io/kiln/wiki/servers).
 2. Vergleiche die SHA-256 des ZIPs mit der veröffentlichten Prüfsumme. Entpacke das ZIP einmal und lege die geschlossene Datei mit der Endung `.kiln` in `kiln/mods/`. Entferne vorher ältere Versionen und andere Türmods.
@@ -70,4 +70,6 @@ Gib bei einer [Fehlermeldung](https://github.com/Korwerk-Mods/enshrouded-doorsen
 
 ## Selbst bauen
 
-Du brauchst Linux x64 mit .NET SDK 10.0.405, Bash, curl, jq, unzip, diffutils und coreutils. Führe in einem frischen Klon in diesem Ordner `bash build.sh` aus. Das Skript prüft die Prüfsummen von [Kiln SDK, API und TestKit](https://github.com/frostdev-ops/kiln/blob/v0.2.0-dev.33.34/LICENSE), bezieht die Testpakete über NuGet und prüft nach den Tests beide Archive in `.local/dist/`. Die Abhängigkeiten bleiben außerhalb des Pakets. Die Offline-Tests führen das Weltprogramm im Spiel nicht aus.
+Du brauchst Linux x64 mit .NET SDK 10.0.405, Bash, curl, jq, unzip, diffutils und coreutils. Führe hier `bash build.sh` aus. Das Skript prüft die Downloads von [Kiln 33.37](https://github.com/frostdev-ops/kiln/releases/tag/v0.2.0-dev.33.37) und stellt die Abhängigkeiten anhand der NuGet-Lockdateien wieder her. Es testet beide Betriebsarten und prüft die Manifeste, das Türprogramm und die Archive in `.local/dist/`.
+
+Mit Python 3 und `bash coverage.sh` kannst du anschließend die Testabdeckung messen. Die Cobertura-Berichte liegen getrennt nach Normalbetrieb (`0`) und Trockenlauf (`1`) unter `.local/coverage.*/`. Die Werte für `DoorSense` gelten nur für die Servermod. Das TestKit führt das Weltprogramm nicht aus.

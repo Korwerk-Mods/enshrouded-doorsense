@@ -12,7 +12,7 @@ public class ModeTests
     private static readonly Guid Home = Guid.NewGuid();
     private static readonly Player Builder = new() { Entity = new(3), AccountId = 3, State = PlayerState.InGame,
         Permissions = PlayerPermissions.EditBase, PermissionsKnown = true };
-    private static readonly PlacedProp Door = new(new(101), Guid.NewGuid(),
+    internal static readonly PlacedProp Door = new(new(101), Guid.NewGuid(),
         "Prop_Door_Small_Wood_buildingset_Crafted", new(10, 0, 0), Quaternion.Identity,
         Vector3.One, 42, TemplateKind.Prop, PropFlags.Placed);
 

@@ -10,7 +10,7 @@ An unofficial Enshrouded community mod by Korwerk for Windows dedicated servers.
 
 ## Before you install
 
-**0.4.0-alpha.2 is a prerelease.** One player tested the changes during development on dedicated server build 27410843, Steam client 27410447 and [Kiln 0.2.0-dev.33.36](https://github.com/frostdev-ops/kiln/releases/tag/v0.2.0-dev.33.36). Multiplayer remains unverified. Try the update on a separate copy first. Back up the world together with `enshrouded_server.json`, `kiln/config/`, `kiln/mods/` and `kiln/data/`. Saved door modes belong to the matching world revision.
+**0.4.0-alpha.3 is a prerelease.** Both packages require mod API 0.2.79 or later. The in-game test targets [Kiln 33.37](https://github.com/frostdev-ops/kiln/releases/tag/v0.2.0-dev.33.37) only. Checks on 33.36 are offline only. Multiplayer remains unverified. Try the update on a separate copy first. Back up the world together with `enshrouded_server.json`, `kiln/config/`, `kiln/mods/` and `kiln/data/`. Saved door modes belong to the matching world revision.
 
 1. Stop the empty test server and back up the world, configuration and mods. Install the matching Kiln runtime on the server following the [Kiln instructions](https://frostdev.io/kiln/wiki/servers).
 2. Compare the ZIP's SHA-256 with the published checksum. Extract the ZIP once. Put the unopened `.kiln` file in `kiln/mods/` on the server. Remove older versions and other door controllers first.
@@ -65,4 +65,6 @@ Check [GitHub Releases](https://github.com/Korwerk-Mods/enshrouded-doorsense/rel
 
 ## Build from source
 
-On Linux x64 with .NET SDK 10.0.405, Bash, curl, jq, unzip, diffutils and coreutils, run `bash build.sh` here in a fresh checkout. The script verifies the [Kiln SDK, API and TestKit](https://github.com/frostdev-ops/kiln/blob/v0.2.0-dev.33.34/LICENSE), restores test dependencies from NuGet, runs the tests and verifies the archives in `.local/dist/`. These dependencies are not bundled. The offline tests do not run the in-game world program.
+On Linux x64 with .NET SDK 10.0.405, Bash, curl, jq, unzip, diffutils and coreutils, run `bash build.sh` here. It verifies the [Kiln 33.37](https://github.com/frostdev-ops/kiln/releases/tag/v0.2.0-dev.33.37) downloads, restores locked NuGet dependencies, runs both test modes and checks the manifests, door program and archives in `.local/dist/`.
+
+With Python 3 installed, run `bash coverage.sh` afterwards for separate Cobertura reports under `.local/coverage.*/` for normal operation (`0`) and dry run (`1`). The `DoorSense` figures cover the server mod only. The TestKit does not run the in-game world program.

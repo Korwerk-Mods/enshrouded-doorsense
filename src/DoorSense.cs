@@ -3,7 +3,7 @@ using System.Numerics;
 
 namespace Korwerk.DoorSense;
 
-public sealed partial class DoorSense : Mod
+public partial class DoorSense : Mod
 {
     private IDisposable? program, watch;
     private readonly bool dry = Environment.GetEnvironmentVariable("DOORSENSE_DRY_RUN") == "1";
@@ -71,9 +71,21 @@ public sealed partial class DoorSense : Mod
 
     public override void OnLoad()
     {
+        RegisterWorld();
+        RegisterControls();
+        Log.Info(dry ? "Trockenlauf" : "Automatik aktiv");
+    }
+
+    internal virtual void RegisterWorld()
+    {
         program = EcsPrograms.Bind("door", Apply);
         watch = Gameplay.WatchEntities(EntityCategories.Prop);
-        RegisterControls();
+        Events.On<BuildEvent>(Built);
+        Events.On<EntityJoinLevelEvent>(e =>
+        {
+            if (e.Category == EntityCategories.Prop && !e.ByKiln && !e.Canceled)
+                joined.Add((e.Step, e.Entity));
+        }, EventPriority.Monitor);
         Events.On<WorldLoadedEvent>(e => generation = LoadGeneration(e.Revision, e.Data));
         Events.On<WorldSavingEvent>(e =>
         {
@@ -89,7 +101,6 @@ public sealed partial class DoorSense : Mod
         Events.On<InteractionResultEvent>(e => Result(e.Host, e.Guest, e.OfferId, e.Step, e.Accepted));
         Context.Tick.Pre += Before;
         Context.Tick.Post += After;
-        Log.Info(dry ? "Trockenlauf" : "Automatik aktiv");
     }
 
     public override void OnUnload()

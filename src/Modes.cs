@@ -13,7 +13,7 @@ internal sealed record Setting(Mode Mode, Guid Template, uint Item, WorldPositio
         this == For(door, home, Mode, Spawn, generation);
 }
 
-public sealed partial class DoorSense
+public partial class DoorSense
 {
     private const string Key = "mode_v1";
     private static bool Storage => Saves.WorldDataReady && EntityData.Available;

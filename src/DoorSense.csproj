@@ -1,8 +1,9 @@
-<Project Sdk="Kiln.Sdk/0.2.0-dev.33.34">
+<Project Sdk="Kiln.Sdk/0.2.0-dev.33.37">
   <PropertyGroup>
     <KilnModId>korwerk-doorsense</KilnModId>
     <KilnModName>Korwerk DoorSense</KilnModName>
-    <Version>0.4.0-alpha.2</Version>
+    <Version>0.4.0-alpha.3</Version>
+    <KilnApiVersion>0.2.79</KilnApiVersion>
     <DebugType>none</DebugType>
     <Authors>Korwerk</Authors>
     <Description>Steuert Basistüren für Spieler und Überlebende.</Description>

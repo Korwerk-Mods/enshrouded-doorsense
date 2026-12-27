@@ -2,7 +2,7 @@ using Kiln;
 
 namespace Korwerk.DoorSense;
 
-public sealed partial class DoorSense
+public partial class DoorSense
 {
     internal sealed record Choice(PlacedProp Door, bool Hammer, long Expires, int Number);
 

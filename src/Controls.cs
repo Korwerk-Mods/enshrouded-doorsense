@@ -2,7 +2,7 @@ using Kiln;
 
 namespace Korwerk.DoorSense;
 
-public sealed partial class DoorSense
+public partial class DoorSense
 {
     private IDisposable? window;
     private NetChannel? hints;
@@ -24,29 +24,31 @@ public sealed partial class DoorSense
     ];
     private const string Denied = "Tür, Sicht, Abstand oder Baurecht prüfen. / Check target, sight, range and build rights.";
     private const string Equip = "Bauhammer oder Tür auswählen. / Equip a hammer or door.";
-    private sealed record Preferences(bool Display, bool Keys);
+    internal sealed record Preferences(bool Display, bool Keys);
 
     internal Builder GetBuilder(Player player)
     {
         if (builders.TryGetValue(player.Entity, out var b) && SamePlayer(b.Player, [player])) return b;
         b = new(player);
-        if (player.SteamId != 0 && PlayerData.TryGet<Preferences>(player.SteamId, "controls", out var saved))
+        if (Capabilities.Is("kiln.saves") && player.SteamId != 0 &&
+            PlayerData.TryGet<Preferences>(player.SteamId, "controls", out var saved))
             (b.Display, b.Keys) = (saved.Display, saved.Keys);
         return builders[player.Entity] = b;
     }
 
-    private Builder? BuilderFor(EntityId id) =>
-        Storage && Players.Available && Players.Find(id) is { } p && BuilderRights(p, Players.All) ? GetBuilder(p) : null;
+    internal virtual (Player? Current, IReadOnlyList<Player> All) Roster(EntityId id) =>
+        Players.Available ? (Players.Find(id), Players.All) : (null, []);
+
+    private Builder? BuilderFor(EntityId id)
+    {
+        if (!Storage) return null;
+        var (current, all) = Roster(id);
+        return current != null && BuilderRights(current, all) ? GetBuilder(current) : null;
+    }
 
     private void RegisterControls()
     {
         hints = DoorHint.Open();
-        Events.On<BuildEvent>(Built);
-        Events.On<EntityJoinLevelEvent>(e =>
-        {
-            if (e.Category == EntityCategories.Prop && !e.ByKiln && !e.Canceled)
-                joined.Add((e.Step, e.Entity));
-        }, EventPriority.Monitor);
         Commands.Register("ds", Command, description: "DoorSense: /ds door, /ds build, /ds display, /ds keys");
         if (!ServerUi.Available) return;
         window = ServerUi.Register(new ServerWindow
@@ -54,7 +56,8 @@ public sealed partial class DoorSense
             Id = "doorsense", Title = "DoorSense",
             Visible = v => BuilderFor(v.Player) != null,
             Page = v => BuilderFor(v.Player) is { } b ? Page(b) : new ServerPage([]) { Notice = Denied },
-            Submit = s => ValueTask.FromResult(Submit(s))
+            Submit = s => ValueTask.FromResult(Submit(s.Viewer, s.Button,
+                s.Toggle("display"), s.Toggle("keys"), s.Text("build")))
         });
     }
 
@@ -68,15 +71,14 @@ public sealed partial class DoorSense
         new ServerButtonRow { Id = "save", Label = "Übernehmen / Apply", Sends = ["build", "display", "keys"] }
     ]);
 
-    private ServerUiReply Submit(ServerUiSubmit s)
+    internal ServerUiReply Submit(ServerUiViewer viewer, string button, bool? display, bool? keys, string? build)
     {
-        if (s.Button != "save" || BuilderFor(s.Viewer.Player) is not { } b ||
-            s.Viewer.AccountId != b.Player.AccountId || s.Toggle("display") is not bool display ||
-            s.Toggle("keys") is not bool keys || !ParsePreset(s.Text("build"), out var mode))
+        if (button != "save" || BuilderFor(viewer.Player) is not { } b ||
+            viewer.AccountId != b.Player.AccountId || display == null || keys == null || !ParsePreset(build, out var mode))
             return ServerUiReply.Refuse(Denied);
         if (mode != null && !Building(Held(b.Player.Entity))) return ServerUiReply.Refuse(Equip);
         b.Preset = mode;
-        PreferencesFor(b, display, keys);
+        PreferencesFor(b, display.Value, keys.Value);
         return ServerUiReply.Done(Status(b)) with { Page = Page(b) };
     }
 
@@ -84,7 +86,7 @@ public sealed partial class DoorSense
     {
         (b.Display, b.Keys) = (display, keys);
         b.NextHint = 0;
-        if (Saves.Available && !dry && b.Player.SteamId != 0)
+        if (Capabilities.Is("kiln.saves") && !dry && b.Player.SteamId != 0)
             PlayerData.Set(b.Player.SteamId, "controls", new Preferences(display, keys));
     }
 
@@ -98,9 +100,11 @@ public sealed partial class DoorSense
     private static string Status(Builder b) =>
         $"DoorSense · build {(b.PresetAt(Environment.TickCount64) is { } m ? Modes[(int)m].Value : "off")} · display {(b.Display ? "on" : "off")} · keys {(b.Keys ? "on" : "off")}";
 
+    internal virtual bool BuildAvailable => Build.Available;
+
     private void Command(CommandContext ctx)
     {
-        if (!Chat.Available || !Build.Available || !ctx.Source.IsPlayer) return;
+        if (!Chat.Available || !BuildAvailable || !ctx.Source.IsPlayer) return;
         var id = ctx.Source.Player;
         if (BuilderFor(id) is not { } b) { ctx.Reply(Denied); return; }
         var args = ctx.Args;
