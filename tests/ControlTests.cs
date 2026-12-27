@@ -2,7 +2,9 @@ using Kiln;
 using Kiln.TestKit;
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
+using System.Text.Json;
 using Xunit;
 
 namespace Korwerk.DoorSense;
@@ -29,6 +31,56 @@ public class ControlTests
             var all = Players.All.Select(p => p with { AccountId = p.SteamId }).ToArray();
             return (all.SingleOrDefault(p => p.Entity == id), all);
         }
+    }
+
+    [Fact]
+    public void ServerConfigCreatesLauncherSlidersAndReloadsOnlyConsistentValues()
+    {
+        using var kiln = new KilnHarness();
+        var mod = kiln.Load<ControlsOnly>(new("korwerk-doorsense"));
+        kiln.Step();
+        Assert.True(mod.IsLoaded, mod.Error ?? kiln.DumpLogs());
+        const string id = "korwerk-doorsense-server";
+        string path = Path.Combine(kiln.ConfigDirectory, id + ".json");
+        Assert.True(File.Exists(path), "DoorSense server config missing");
+        using var schema = JsonDocument.Parse(File.ReadAllText(Path.Combine(kiln.ConfigDirectory, ".schema", id + ".json")));
+        var fields = schema.RootElement.GetProperty("entries").EnumerateArray().ToDictionary(e => e.GetProperty("path").GetString()!);
+        Assert.Equal(6, fields.Count);
+        foreach (var (key, value) in new Dictionary<string, double>
+        {
+            ["openRadius"] = 2.8, ["largeOpenRadius"] = 3.4, ["hugeOpenRadius"] = 6,
+            ["residentOpenRadius"] = 2.2, ["closeRadius"] = 3, ["closeDelaySeconds"] = 1
+        })
+        {
+            var field = fields[key];
+            Assert.Equal(value, field.GetProperty("default").GetDouble());
+            Assert.True(field.GetProperty("step").GetDouble() > 0);
+        }
+        kiln.As(mod, () =>
+        {
+            var file = Assert.IsAssignableFrom<ConfigFile>(Config.Find(id));
+            Assert.Equal(ConfigKind.Server, file.Kind);
+            Assert.False(file.TrySet("openRadius", 0.9, out _));
+            Assert.False(file.TrySet("largeOpenRadius", 6.1, out _));
+            Assert.False(file.TrySet("residentOpenRadius", -1, out _));
+            Assert.False(file.TrySet("closeRadius", 10.1, out _));
+            Assert.False(file.TrySet("closeDelaySeconds", 0, out _));
+            Assert.False(file.TrySet("closeDelaySeconds", double.NaN, out _));
+            Assert.False(file.TrySet("hugeOpenRadius", 6.1, out _));
+            File.WriteAllText(path, """{"openRadius": 3.2, "closeRadius": 3, "closeDelaySeconds": 2}""");
+            file.Reload();
+            Assert.True(kiln.HasLog("Ungültige Türabstände", "korwerk-doorsense"), kiln.DumpLogs());
+            Assert.True(file.TrySet("closeRadius", 4, out var error), error);
+            Assert.True(kiln.HasLog("120 Ticks", "korwerk-doorsense"), kiln.DumpLogs());
+            File.WriteAllText(path, """{"closeDelaySeconds": 31, "openRadius": 0.2}""");
+            file.Reload();
+            Assert.Equal(1d, file.Get("openRadius"));
+            Assert.True(kiln.HasLog("1800 Ticks", "korwerk-doorsense"), kiln.DumpLogs());
+            File.WriteAllText(path, "{");
+            file.Reload();
+            Assert.NotNull(file.LastError);
+            Assert.Equal(30d, file.Get("closeDelaySeconds"));
+        });
     }
 
     [Fact]

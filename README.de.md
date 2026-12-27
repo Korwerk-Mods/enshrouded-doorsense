@@ -2,18 +2,37 @@
 
 [English](README.md) · [Versionshinweise](RELEASE.md) · [MIT](LICENSE)
 
-Geh direkt auf deine selbst gebaute Tür zu und schau sie an. DoorSense kann sie schon öffnen, bevor der Hinweis für **E** erscheint. Große Türen öffnen aus bis zu 3,4 Metern, kleine Türen und freigeschaltete Bewässerungsschleusen aus bis zu 2,8 Metern. Beim riesigen Gittertor und beim runden Riesentor steigt die Reichweite mit deinem Lauftempo auf höchstens 6 Meter. Wenn der Durchgang frei ist, schließt sich die Tür wieder.
+Geh direkt auf deine selbst gebaute Tür zu und schau sie an. DoorSense kann sie schon öffnen, bevor der Hinweis für **E** erscheint. Standardmäßig öffnen große Türen aus bis zu 3,4 Metern, kleine Türen und freigeschaltete Bewässerungsschleusen aus bis zu 2,8 Metern. Beim riesigen Gittertor und beim runden Riesentor steigt die Reichweite mit deinem Lauftempo auf höchstens 6 Meter. Wenn der Durchgang frei ist, schließt sich die Tür wieder.
 
 DoorSense ist eine inoffizielle Community-Mod von Korwerk für Enshrouded. Sie läuft auf dem Windows-Dedicated-Server. Spieler brauchen weder Kiln noch eine Mod. Keen Games ist an diesem Projekt nicht beteiligt.
 
 ## Installation
 
-**0.4.0-alpha.3 ist eine Vorabversion.** Beide Pakete setzen mindestens Mod-API 0.2.79 voraus. Für die Spielprobe ist [Kiln 33.37](https://github.com/frostdev-ops/kiln/releases/tag/v0.2.0-dev.33.37) vorgesehen. Für 33.36 beschränkt sich die Prüfung auf Offline-Tests. Der Mehrspielertest steht aus. Probiere den Wechsel zuerst auf einer Testkopie aus. Sichere neben der Welt auch `enshrouded_server.json` sowie `kiln/config/`, `kiln/mods/` und `kiln/data/`. Die Türmodi gehören zum jeweiligen Weltstand.
+**0.5.0-alpha.1 ist eine Vorabversion.** Beide Pakete setzen mindestens Mod-API 0.2.79 voraus. Für diese Version haben wir die Serverkonfiguration mit [Kiln 33.37](https://github.com/frostdev-ops/kiln/releases/tag/v0.2.0-dev.33.37) im Trockenlauf geprüft. Der Mehrspielerbetrieb ist ungeprüft. Probiere den Wechsel zuerst auf einer Testkopie aus. Sichere neben der Welt auch `enshrouded_server.json` sowie `kiln/config/`, `kiln/mods/` und `kiln/data/`. Die Türmodi gehören zum jeweiligen Weltstand.
 
 1. Stoppe den leeren Testserver. Sichere Welt, Konfiguration und Mods. Installiere auf dem Server die passende Laufzeitumgebung nach der [Kiln-Anleitung](https://frostdev.io/kiln/wiki/servers).
 2. Vergleiche die SHA-256 des ZIPs mit der veröffentlichten Prüfsumme. Entpacke das ZIP einmal und lege die geschlossene Datei mit der Endung `.kiln` in `kiln/mods/`. Entferne vorher ältere Versionen und andere Türmods.
 3. Starte den Server für einen Trockenlauf mit der Umgebungsvariable `DOORSENSE_DRY_RUN=1`. Geh auf eine geschlossene Tür zu und dann einige Meter zurück. Im Serverlog solltest du „würde öffnen“ und „würde schließen“ lesen. Die Tür bleibt zu. Kiln führt die Zuordnung zur Welt auch im Trockenlauf fort. Ersetzt du eine Tür, verfällt ihr alter Modus.
 4. Stoppe den leeren Server, entferne die Variable und starte ihn erneut. Suche im Log nach „Automatik aktiv“. Geh durch die Tür und einige Meter weiter. Probiere auch die Handbedienung mit **E** aus.
+
+## Abstände und Schließzeit auf dem Server
+
+Nach dem ersten Start findest du im Kiln-Launcher bei den Konfigurationen deines Servers `korwerk-doorsense-server`. Für das Formular erzeugt [Kiln](https://github.com/frostdev-ops/kiln/blob/v0.2.0-dev.33.37/docs/kiln/config.md) ein Schema. Du kannst auch direkt `kiln/config/korwerk-doorsense-server.json` bearbeiten. Bei einem eigenen Profil gilt dessen Konfigurationsordner. Schreib Dezimalzahlen in der Datei mit Punkt. Die Werte gelten für alle Spieler.
+
+| Feld | Wirkung | Standard | Bereich |
+| --- | --- | ---: | ---: |
+| `openRadius` | Spieler an normalen Türen | 2,8 m | 1–6 m |
+| `largeOpenRadius` | Große Türen und Grundreichweite für Riesentore | 3,4 m | 1–6 m |
+| `hugeOpenRadius` | Maximaler Vorlauf beim Zulaufen auf Riesentore | 6 m | 1–6 m |
+| `residentOpenRadius` | Automatisches Öffnen für NPCs und zahme Tiere | 2,2 m | 1–6 m |
+| `closeRadius` | Dieser Umkreis muss zum Schließen frei sein | 3 m | 1,5–10 m |
+| `closeDelaySeconds` | Wartezeit bei freiem Durchgang | 1 s | 0,25–30 s |
+
+Wähle die Öffnungsradien so, dass `openRadius ≤ largeOpenRadius ≤ hugeOpenRadius` gilt. Der Schließradius muss größer als `openRadius` und `residentOpenRadius` sein. Große Türen und Riesentore dürfen früher öffnen. Schließt sich ein Tor schon beim Zulaufen, erhöhe den Schließradius oder die Wartezeit.
+
+Kiln lädt die Datei im Betrieb neu und begrenzt Zahlen auf den zulässigen Bereich. Bei widersprüchlichen Radien behält DoorSense den letzten gültigen Satz bei. Beim Start gelten dann die Standardwerte. Im Serverlog stehen die aktiven Werte. Eine Änderung oder die Rückkehr in den Durchgang startet die Wartezeit neu, sobald der Bereich frei ist. DoorSense rundet auf volle Spielticks auf (60 pro Sekunde).
+
+Für zwei Sekunden Wartezeit setze `"closeDelaySeconds": 2`. Um alle Werte zurückzusetzen, verschiebe die Datei bei gestopptem Server aus dem Konfigurationsordner. Beim nächsten Start erstellt Kiln sie neu. Die gespeicherten Türmodi bleiben erhalten.
 
 ## Türmodus auswählen
 
@@ -56,7 +75,7 @@ Bei „Nur Spieler“ und „Spieler + zahme Tiere“ hindert DoorSense auch die
 
 In den drei Modi mit NPCs dürfen Bewohner die Tür selbst öffnen. Erkennt DoorSense die Öffnung eindeutig, schließt die Mod hinter ihnen. Bei „Manuell“ startet DoorSense keinen neuen automatischen Durchgang. Hat die Mod die Tür vor dem Wechsel geöffnet, kann sie die Tür noch einmal schließen.
 
-Solange sich Figuren oder Tiere im Umkreis von drei Metern aufhalten, bleibt die Tür offen. Ist der Bereich etwa eine Sekunde lang frei, schließt DoorSense die Tür. Wenn unklar ist, wer sie geöffnet hat oder in welchem Zustand sie ist, kann sie offen bleiben.
+Mit den Standardwerten bleibt die Tür offen, solange sich Figuren oder Tiere im Umkreis von drei Metern aufhalten. Ist der Bereich etwa eine Sekunde lang frei, schließt DoorSense die Tür. Wenn unklar ist, wer sie geöffnet hat oder in welchem Zustand sie ist, kann sie offen bleiben.
 
 Öffnest du die Tür selbst mit **E**, lässt DoorSense sie offen. Wenn du selbst schließt, verlasse den Bereich, bevor du dich erneut näherst. Registrierte Schutzzonen oder Schutzobjekte können die Automatik in der ganzen Welt ausschalten. Vermeide andere Mods, die Türen steuern oder die Benutzung einschränken.
 

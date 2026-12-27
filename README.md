@@ -4,18 +4,37 @@
 
 [Deutsch](README.de.md) · [Release notes / Versionshinweise](RELEASE.md) · [MIT](LICENSE)
 
-Walk straight towards a door you built and look at it. DoorSense can open it before the **E** prompt appears. Large doors open from up to 3.4 metres away. Small doors and enabled irrigation gates use a range of 2.8 metres. For the Huge Crypt Door and Huge Ancient Door, the range increases with your running speed up to 6 metres. Once everyone has moved away, the door closes behind you. Players join with the unmodified game.
+Walk straight towards a door you built and look at it. DoorSense can open it before the **E** prompt appears. By default, large doors open from up to 3.4 metres away. Small doors and enabled irrigation gates use a range of 2.8 metres. For the Huge Crypt Door and Huge Ancient Door, the range increases with your running speed up to 6 metres. Once everyone has moved away, the door closes behind you. Players join with the unmodified game.
 
 An unofficial Enshrouded community mod by Korwerk for Windows dedicated servers. Not affiliated with Keen Games.
 
 ## Before you install
 
-**0.4.0-alpha.3 is a prerelease.** Both packages require mod API 0.2.79 or later. The in-game test targets [Kiln 33.37](https://github.com/frostdev-ops/kiln/releases/tag/v0.2.0-dev.33.37) only. Checks on 33.36 are offline only. Multiplayer remains unverified. Try the update on a separate copy first. Back up the world together with `enshrouded_server.json`, `kiln/config/`, `kiln/mods/` and `kiln/data/`. Saved door modes belong to the matching world revision.
+**0.5.0-alpha.1 is a prerelease.** Both packages require mod API 0.2.79 or later. We checked the server configuration in a dry run with [Kiln 33.37](https://github.com/frostdev-ops/kiln/releases/tag/v0.2.0-dev.33.37). Multiplayer remains unverified. Try the update on a separate copy first. Back up the world together with `enshrouded_server.json`, `kiln/config/`, `kiln/mods/` and `kiln/data/`. Saved door modes belong to the matching world revision.
 
 1. Stop the empty test server and back up the world, configuration and mods. Install the matching Kiln runtime on the server following the [Kiln instructions](https://frostdev.io/kiln/wiki/servers).
 2. Compare the ZIP's SHA-256 with the published checksum. Extract the ZIP once. Put the unopened `.kiln` file in `kiln/mods/` on the server. Remove older versions and other door controllers first.
 3. For a dry run, start the server with `DOORSENSE_DRY_RUN=1` in its environment. Approach a closed door, then step back several metres. Look for “würde öffnen” and “würde schließen” in the German server log. The door should stay closed. Kiln still tracks the world revision during a dry run. Replacing a door clears its old mode.
 4. Stop the empty server, unset the variable and restart. Check for “Automatik aktiv”. Walk through a door, move away and try manual interaction with **E**.
+
+## Server distances and closing delay
+
+After the first start, look for `korwerk-doorsense-server` in your server's configs in the Kiln launcher. [Kiln](https://github.com/frostdev-ops/kiln/blob/v0.2.0-dev.33.37/docs/kiln/config.md) generates the form schema. You can also edit `kiln/config/korwerk-doorsense-server.json` directly. If your profile uses a custom config directory, look there instead. These settings apply to everyone.
+
+| Field | Effect | Default | Range |
+| --- | --- | ---: | ---: |
+| `openRadius` | Players at regular doors | 2.8 m | 1–6 m |
+| `largeOpenRadius` | Large doors and base range for huge gates | 3.4 m | 1–6 m |
+| `hugeOpenRadius` | Maximum lead distance when running towards huge gates | 6 m | 1–6 m |
+| `residentOpenRadius` | Automatic opening for NPCs and tame animals | 2.2 m | 1–6 m |
+| `closeRadius` | Area that must be clear before closing | 3 m | 1.5–10 m |
+| `closeDelaySeconds` | Wait after the last occupant leaves | 1 s | 0.25–30 s |
+
+Keep `openRadius ≤ largeOpenRadius ≤ hugeOpenRadius`. The closing radius must exceed both `openRadius` and `residentOpenRadius`. Large doors and huge gates can open earlier. If a gate closes while you are approaching it, increase the closing radius or delay.
+
+Kiln reloads the file while the server runs and clamps numbers to their allowed ranges. If the radii conflict, DoorSense keeps the last valid set or uses the defaults at startup. Check the server log for the active values. After a change or someone returning, the full delay starts again once the area is clear. DoorSense rounds up to whole game ticks (60 per second).
+
+Set `"closeDelaySeconds": 2` for a two-second delay. To reset all values, stop the server and move the file out of the config directory. Kiln recreates it at the next start. Saved door modes are unaffected.
 
 ## Choose a door mode
 
@@ -54,7 +73,7 @@ For shortcuts, install Kiln on your client and put the file from the separate **
 - A door can open early if you look and move towards the same visible door. If you turn away at the last moment, it may already be open. An existing **E** target takes priority. For swinging doors, the opening direction depends on which side you approach from. The door can close after you walk around a corner.
 - In “Players only” and “Players + tame animals”, DoorSense also prevents residents of your base from opening the door themselves. Make sure residents have another way to reach their beds.
 - In the three modes that include NPCs, residents can open a door themselves. When DoorSense can identify that interaction, it closes the door behind them. In Manual mode, DoorSense starts no new automatic openings. If it opened the door before you switched modes, it may still close it once.
-- Characters and animals within 3 metres keep the door open. DoorSense closes it after the area has been clear for about a second. If it loses track of the opener or door state, it may leave the door open.
+- By default, characters and animals within 3 metres keep the door open. DoorSense closes it after the area has been clear for about a second. If it loses track of the opener or door state, it may leave the door open.
 - If you open a door with **E**, DoorSense leaves it open. After closing a door by hand, leave the area before approaching again. Registered protection zones or protected objects can disable automation across the world. Avoid other mods that control doors or override interaction permissions.
 
 ## Updates and removal

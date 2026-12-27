@@ -4,9 +4,12 @@ internal enum Phase { Ready, Opening, Open, Closing, Stopped }
 
 internal sealed class Passage
 {
+    internal const uint TicksPerSecond = 60;
     internal Phase State { get; private set; }
     private uint requested;
     private uint? emptySince;
+
+    internal void RestartCountdown() => emptySince = null;
 
     internal void Adopt()
     {
@@ -14,7 +17,7 @@ internal sealed class Passage
         State = Phase.Open;
     }
 
-    internal bool? Plan(uint clock, bool safe, bool open, bool near, bool occupied)
+    internal bool? Plan(uint clock, bool safe, bool open, bool near, bool occupied, uint delayTicks = TicksPerSecond)
     {
         if (State == Phase.Stopped)
         {
@@ -36,7 +39,7 @@ internal sealed class Passage
         {
             if (occupied) emptySince = null;
             else emptySince ??= clock;
-            if (emptySince is null || clock - emptySince.Value < 60) return null;
+            if (emptySince is null || clock - emptySince.Value < delayTicks) return null;
         }
         requested = clock;
         State = open ? Phase.Closing : Phase.Opening;

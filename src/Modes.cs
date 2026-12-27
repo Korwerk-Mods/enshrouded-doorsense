@@ -88,12 +88,14 @@ public partial class DoorSense
         animal.Template is { } template && template != Guid.Empty && animal.Home is { } at && Finite(at) &&
         site != Guid.Empty && site == home;
 
-    private static Opener? SelectAnimal(PlacedProp door, IReadOnlyList<AnimalInfo> animals)
+    internal bool ResidentNear(WorldPosition position, PlacedProp door) => Inside(position, door.Position, settings.ResidentOpenRadius);
+
+    private Opener? SelectAnimal(PlacedProp door, IReadOnlyList<AnimalInfo> animals)
     {
         if (Bases.At(door.Position) is not { } site) return null;
         foreach (var animal in animals)
             if (animal.Home is { } home && Finite(home) &&
-                World.TryGetPosition(animal.Entity, out var pos) && Inside(pos, door.Position, 2.2) &&
+                World.TryGetPosition(animal.Entity, out var pos) && ResidentNear(pos, door) &&
                 LocalAnimal(animal, site.Id.Value, Bases.At(home)?.Id.Value) && Visible(animal.Entity, door.Entity))
                 return new(animal.Entity, null, Animal: animal);
         return null;
@@ -106,13 +108,13 @@ public partial class DoorSense
     private static bool CanReadResidents => Capabilities.Is(Survivors.ReadCapability) &&
         Villagers.Available && Ecs.Supports<Ecs.ActiveNpcStateSaved>();
 
-    private static Opener? SelectResident(PlacedProp door, IReadOnlyList<SurvivorInfo> roster, EntityId? guest = null)
+    private Opener? SelectResident(PlacedProp door, IReadOnlyList<SurvivorInfo> roster, EntityId? guest = null)
     {
         if (Bases.At(door.Position) is not { } site) return null;
         foreach (var npc in roster)
             if (!npc.Entity.IsNone && npc.Unlocked && npc.BaseId == site.Id.Value &&
                 (guest != null ? npc.Entity == guest :
-                    World.TryGetPosition(npc.Entity, out var pos) && Inside(pos, door.Position, 2.2) && Visible(npc.Entity, door.Entity)) &&
+                    World.TryGetPosition(npc.Entity, out var pos) && ResidentNear(pos, door) && Visible(npc.Entity, door.Entity)) &&
                 Villagers.Of(npc.Entity) is { } villager && Resident(npc, site.Id.Value, villager.NpcId) &&
                 Ecs.TryGet(npc.Entity, out Ecs.ActiveNpcStateSaved body))
                 return new(npc.Entity, null, npc.Id.Value, body);

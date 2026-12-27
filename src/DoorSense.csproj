@@ -2,7 +2,7 @@
   <PropertyGroup>
     <KilnModId>korwerk-doorsense</KilnModId>
     <KilnModName>Korwerk DoorSense</KilnModName>
-    <Version>0.4.0-alpha.3</Version>
+    <Version>0.5.0-alpha.1</Version>
     <KilnApiVersion>0.2.79</KilnApiVersion>
     <DebugType>none</DebugType>
     <Authors>Korwerk</Authors>

@@ -1,5 +1,13 @@
 # DoorSense – Smart Automatic Doors
 
+## 0.5.0-alpha.1 · English
+
+Server owners can [adjust opening distances, the closing radius and the delay](README.md#server-distances-and-closing-delay) in the Kiln launcher or the server config file. Existing distances and timing remain the defaults. No client update is needed. DoorSense Keys is optional and its controls are unchanged.
+
+## 0.5.0-alpha.1 · Deutsch
+
+Als Serverbetreiber kannst du [Öffnungsabstände, Schließradius und Wartezeit einstellen](README.de.md#abstände-und-schließzeit-auf-dem-server). Das geht im Kiln-Launcher oder direkt in der Serverdatei. Ohne Änderungen gelten die bisherigen Werte. Spieler brauchen kein Update. Die Bedienung mit dem optionalen DoorSense Keys bleibt gleich.
+
 ## 0.4.0-alpha.3 · English
 
 This maintenance release keeps the same door modes and controls. The server checks that Kiln can store player preferences before reading or writing them. Players still need no download. [DoorSense Keys remains optional](README.md).

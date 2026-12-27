@@ -5,6 +5,8 @@ namespace Korwerk.DoorSense;
 
 public class PassageTests
 {
+    private readonly DoorSense mod = new();
+
     private static readonly PlacedProp Door = new(new(8478), System.Guid.NewGuid(),
         "Prop_Door_Pine_silver_Large_ColdHeights_Crafted", default, System.Numerics.Quaternion.Identity,
         System.Numerics.Vector3.One, 183, TemplateKind.Prop, PropFlags.Placed);
@@ -13,10 +15,10 @@ public class PassageTests
     public void TheDoorItselfIsNotAnOccupantButAnActorAtTheSamePositionIs()
     {
         var self = (Door.Entity, Door.Position);
-        Assert.False(DoorSense.Occupied([self], Door));
-        Assert.False(DoorSense.Occupied([self, (new(1), new(0, 0, 4))], Door));
-        Assert.True(DoorSense.Occupied([self, (new(1), Door.Position)], Door));
-        Assert.True(DoorSense.Occupied([], Door));
+        Assert.False(mod.Occupied([self], Door));
+        Assert.False(mod.Occupied([self, (new(1), new(0, 0, 4))], Door));
+        Assert.True(mod.Occupied([self, (new(1), Door.Position)], Door));
+        Assert.True(mod.Occupied([], Door));
     }
 
     [Fact]
@@ -44,7 +46,7 @@ public class PassageTests
         Assert.Null(p.Plan(3, true, true, false, false));
         var far = (new EntityId(1), new WorldPosition(0, 0, 4));
         var near = (new EntityId(2), new WorldPosition(-1, 0, 0));
-        bool occupied = DoorSense.Occupied(reverse ? [near, far] : [far, near], Door);
+        bool occupied = mod.Occupied(reverse ? [near, far] : [far, near], Door);
         Assert.Null(p.Plan(62, true, true, false, occupied));
         Assert.Null(p.Plan(63, true, true, false, occupied));
         Assert.Null(p.Plan(64, true, true, false, false));

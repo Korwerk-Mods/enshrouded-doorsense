@@ -71,6 +71,7 @@ public partial class DoorSense : Mod
 
     public override void OnLoad()
     {
+        RegisterSettings();
         RegisterWorld();
         RegisterControls();
         Log.Info(dry ? "Trockenlauf" : "Automatik aktiv");
@@ -409,7 +410,7 @@ public partial class DoorSense : Mod
     {
         var run = entry.Run;
         var action = run.Plan(clock, safe, open || (dry && run.State == Phase.Open),
-            owner != null && run.State == Phase.Ready, occupied);
+            owner != null && run.State == Phase.Ready, occupied, delayTicks);
         if (run.State == Phase.Stopped)
         {
             entry.Opener = null;
@@ -421,16 +422,13 @@ public partial class DoorSense : Mod
 
     internal record struct Visitor(Player Player, WorldPosition Position, EntityId Target, uint? Offer, float Speed = 0);
 
-    private const double PlayerRange = 2.8;
-    private const double LargeRange = 3.4;
+    private double HugeRange(float speed) => Math.Clamp(speed * 1.2, settings.LargeOpenRadius, settings.HugeOpenRadius);
 
-    private static double HugeRange(float speed) => Math.Clamp(speed * 1.2, LargeRange, 6);
-
-    private static double Range(string name, Visitor visitor) =>
+    private double Range(string name, Visitor visitor) =>
         name is "_Prop_Door_HollowHalls_Huge" or "Prop_Door_Huge_Ancient_01"
-            ? visitor.Offer == null ? HugeRange(visitor.Speed) : LargeRange
+            ? visitor.Offer == null ? HugeRange(visitor.Speed) : settings.LargeOpenRadius
             : name.Contains("_Large_", StringComparison.Ordinal) || name == "_Prop_Door_HollowHalls_Large"
-                ? LargeRange : PlayerRange;
+                ? settings.LargeOpenRadius : settings.OpenRadius;
 
     internal static Ecs.DirectionalState Swing(PlacedProp door, WorldPosition from)
     {
@@ -439,7 +437,7 @@ public partial class DoorSense : Mod
         return side > 0 ? Ecs.DirectionalState.Front : Ecs.DirectionalState.Back;
     }
 
-    internal static EntityId Approach(WorldPosition from, Vector2 velocity, Vector2 look,
+    internal EntityId Approach(WorldPosition from, Vector2 velocity, Vector2 look,
         Func<WorldPosition, WorldPosition, VoxelSightResult> ray, Func<EntityId, PlacedProp?>? prop = null)
     {
         if (velocity.LengthSquared() < 1 || look.LengthSquared() < 0.04f) return EntityId.None;
@@ -471,7 +469,7 @@ public partial class DoorSense : Mod
     internal static bool StillTargeted(EntityId door, EntityId target, uint offered, uint selected, bool early) =>
         Matches(door, target, offered, selected) || early && !door.IsNone && target.IsNone && selected == 0;
 
-    internal static Visitor? Select(List<Visitor> visitors, PlacedProp door, uint offer, Func<EntityId, EntityId, bool> visible)
+    internal Visitor? Select(List<Visitor> visitors, PlacedProp door, uint offer, Func<EntityId, EntityId, bool> visible)
     {
         foreach (var v in visitors)
             if (Matches(door.Entity, v.Target, offer, v.Offer ?? offer) && Inside(v.Position, door.Position, Range(door.TemplateName, v)) &&
@@ -496,8 +494,8 @@ public partial class DoorSense : Mod
         return positions;
     }
 
-    internal static bool Occupied(List<(EntityId Entity, WorldPosition Position)> actors, PlacedProp door) =>
-        actors.Count == 0 || actors.Any(p => p.Entity != door.Entity && Inside(p.Position, door.Position, 3));
+    internal bool Occupied(List<(EntityId Entity, WorldPosition Position)> actors, PlacedProp door) =>
+        actors.Count == 0 || actors.Any(p => p.Entity != door.Entity && Inside(p.Position, door.Position, settings.CloseRadius));
 
     private void Apply(EcsProgramContext c)
     {

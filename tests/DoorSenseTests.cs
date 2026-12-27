@@ -5,6 +5,8 @@ namespace Korwerk.DoorSense;
 
 public class DoorSenseTests
 {
+    private readonly DoorSense mod = new();
+
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
@@ -18,18 +20,18 @@ public class DoorSenseTests
         DoorSense.Visitor left = new(a, new(-2, 0, 0), door.Entity, 7);
         DoorSense.Visitor right = new(b, new(2, 0, 0), door.Entity, 7);
         System.Collections.Generic.List<DoorSense.Visitor> both = reverse ? [left, right] : [right, left];
-        Assert.Equal(right, DoorSense.Select(both, door, 7, (id, _) => id == b.Entity));
-        Assert.Null(DoorSense.Select(both, door, 7, (_, _) => false));
-        Assert.Null(DoorSense.Select(both, door, 8, (_, _) => true));
-        Assert.Null(DoorSense.Select(both, door with { Entity = new(101) }, 7, (_, _) => true));
+        Assert.Equal(right, mod.Select(both, door, 7, (id, _) => id == b.Entity));
+        Assert.Null(mod.Select(both, door, 7, (_, _) => false));
+        Assert.Null(mod.Select(both, door, 8, (_, _) => true));
+        Assert.Null(mod.Select(both, door with { Entity = new(101) }, 7, (_, _) => true));
         var early = left with { Position = new(-2.8, 0, 0), Offer = null };
-        Assert.Equal(early, DoorSense.Select([early], door, 7, (_, _) => true));
-        Assert.Null(DoorSense.Select([early], door, 7, (_, _) => false));
-        Assert.Null(DoorSense.Select([early with { Position = new(-2.81, 0, 0) }], door, 7, (_, _) => true));
+        Assert.Equal(early, mod.Select([early], door, 7, (_, _) => true));
+        Assert.Null(mod.Select([early], door, 7, (_, _) => false));
+        Assert.Null(mod.Select([early with { Position = new(-2.81, 0, 0) }], door, 7, (_, _) => true));
         var second = door with { Entity = new(101) };
         both = [left, right with { Target = second.Entity }];
-        Assert.Equal(left, DoorSense.Select(both, door, 7, (_, _) => true));
-        Assert.Equal(right with { Target = second.Entity }, DoorSense.Select(both, second, 7, (_, _) => true));
+        Assert.Equal(left, mod.Select(both, door, 7, (_, _) => true));
+        Assert.Equal(right with { Target = second.Entity }, mod.Select(both, second, 7, (_, _) => true));
     }
 
     [Fact]
@@ -39,7 +41,7 @@ public class DoorSenseTests
             "Prop_Door_Large_Wood_Crafted", default, System.Numerics.Quaternion.Identity,
             System.Numerics.Vector3.One, 1, TemplateKind.Prop, PropFlags.Placed);
         DoorSense.Visitor early = new(new Player { Entity = new(1) }, new(3.4, 0, 0), door.Entity, null);
-        bool Opens(string name) => DoorSense.Select([early], door with { TemplateName = name }, 7, (_, _) => true) != null;
+        bool Opens(string name) => mod.Select([early], door with { TemplateName = name }, 7, (_, _) => true) != null;
         Assert.True(Opens(door.TemplateName));
         Assert.True(Opens("Prop_Door_Pine_silver_Large_ColdHeights_Crafted"));
         Assert.True(Opens("_Prop_Door_HollowHalls_Huge"));
@@ -61,7 +63,7 @@ public class DoorSenseTests
         bool Opens(string name, double metres, float speed, uint? offer = null)
         {
             DoorSense.Visitor visitor = new(new Player { Entity = new(1) }, new(metres, 0, 0), door.Entity, offer, speed);
-            return DoorSense.Select([visitor], door with { TemplateName = name }, 7, (_, _) => true) != null;
+            return mod.Select([visitor], door with { TemplateName = name }, 7, (_, _) => true) != null;
         }
         foreach (var name in new[] { door.TemplateName, "_Prop_Door_HollowHalls_Huge" })
         {
@@ -83,7 +85,7 @@ public class DoorSenseTests
     {
         EntityId door = new(100);
         VoxelSightResult hit = new(true, null, false, null) { Door = new DoorStateResult(door, DoorOpenState.Closed, null) };
-        EntityId At(double distance) => DoorSense.Approach(default, new(7, 0), new(1, 0),
+        EntityId At(double distance) => mod.Approach(default, new(7, 0), new(1, 0),
             (_, to) => to.X >= distance ? hit : new(true, null, true, null));
         Assert.Equal(door, At(6));
         Assert.True(At(6.01).IsNone);
@@ -109,9 +111,9 @@ public class DoorSenseTests
         EntityId door = new(100);
         VoxelSightResult hit = new(true, null, false, null) { Door = new DoorStateResult(door, DoorOpenState.Closed, null) };
         EntityId Approach(float x, float z, VoxelSightResult camera) =>
-            DoorSense.Approach(default, new(x, z), new(1, 0.1f), (_, to) => to.Z == 0 ? hit : camera);
+            mod.Approach(default, new(x, z), new(1, 0.1f), (_, to) => to.Z == 0 ? hit : camera);
         Assert.Equal(door, Approach(5, 0, hit));
-        Assert.Equal(door, DoorSense.Approach(default, new(5, 0), new(1, 0),
+        Assert.Equal(door, mod.Approach(default, new(5, 0), new(1, 0),
             (_, to) => to.X >= 3.4 ? hit : new(true, null, true, null)));
         Assert.True(Approach(0, 0, hit).IsNone);
         Assert.True(Approach(-5, 0, hit).IsNone);
@@ -132,7 +134,7 @@ public class DoorSenseTests
         VoxelSightResult unknown = new(false, "DoorShapeUnknown", false, null)
             { Door = new DoorStateResult(gate.Entity, DoorOpenState.Closed, null) };
         EntityId Aim(WorldPosition from, float dz, VoxelSightResult result, float cameraX = 0) =>
-            DoorSense.Approach(from, new(0, dz), new(cameraX, dz), (_, _) => result, _ => gate);
+            mod.Approach(from, new(0, dz), new(cameraX, dz), (_, _) => result, _ => gate);
         Assert.Equal(gate.Entity, Aim(new(0.1, 0, -3.2), 1, unknown));
         Assert.Equal(gate.Entity, Aim(new(0, 0, 3.2), -1, unknown));
         Assert.True(Aim(new(0, 0, -3), -1, unknown).IsNone);
@@ -142,7 +144,7 @@ public class DoorSenseTests
         Assert.True(Aim(new(0, 0, -3), 1, unknown with { Door = null }).IsNone);
         Assert.True(Aim(new(0, 0, -3), 1, unknown with { Door = new DoorStateResult(gate.Entity, DoorOpenState.Unknown, "StateUnreadable") }).IsNone);
         Assert.True(Aim(new(0, 0, -3), 1, unknown with { Door = new DoorStateResult(new(101), DoorOpenState.Closed, null) }).IsNone);
-        Assert.True(DoorSense.Approach(new(-3, 0, 0), new(1, 0), new(1, 0), (_, _) => unknown, _ => gate).IsNone);
+        Assert.True(mod.Approach(new(-3, 0, 0), new(1, 0), new(1, 0), (_, _) => unknown, _ => gate).IsNone);
         gate = gate with { TemplateName = "Prop_Door_Large_Wood_Crafted" };
         Assert.True(Aim(new(0, 0, -3), 1, unknown).IsNone);
     }
@@ -193,7 +195,6 @@ public class DoorSenseTests
     [Fact]
     public void ReplacementAtTheSamePositionCannotInheritAnOrder()
     {
-        var mod = new DoorSense();
         var door = new PlacedProp(new(100), System.Guid.NewGuid(),
             "Prop_Door_Small_Wood_buildingset_Crafted", default, default, default, 1,
             TemplateKind.Prop, PropFlags.Placed);
