@@ -1,5 +1,13 @@
 # DoorSense – Smart Automatic Doors
 
+## 0.5.0-alpha.2 · English
+
+DoorSense Keys now tells Kiln which GitHub ZIP to look for. If you use shortcuts, [update Keys once by hand](README.md#doorsense-keys-on-the-client) and import it into the Library for future notices. The server still uses its own ZIP. Door behaviour and controls are unchanged.
+
+## 0.5.0-alpha.2 · Deutsch
+
+DoorSense Keys gibt jetzt an, nach welchem ZIP Kiln auf GitHub suchen soll. Wenn du Tastenkürzel nutzt, [aktualisiere Keys einmal von Hand](README.de.md#doorsense-keys-auf-dem-client) und importiere es für künftige Hinweise in die Bibliothek. Für den Server gibt es weiterhin ein eigenes ZIP. Türverhalten und Bedienung bleiben gleich.
+
 ## 0.5.0-alpha.1 · English
 
 Server owners can [adjust opening distances, the closing radius and the delay](README.md#server-distances-and-closing-delay) in the Kiln launcher or the server config file. Existing distances and timing remain the defaults. No client update is needed. DoorSense Keys is optional and its controls are unchanged.

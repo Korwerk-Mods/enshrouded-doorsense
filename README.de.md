@@ -8,7 +8,7 @@ DoorSense ist eine inoffizielle Community-Mod von Korwerk für Enshrouded. Sie l
 
 ## Installation
 
-**0.5.0-alpha.1 ist eine Vorabversion.** Beide Pakete setzen mindestens Mod-API 0.2.79 voraus. Für diese Version haben wir die Serverkonfiguration mit [Kiln 33.37](https://github.com/frostdev-ops/kiln/releases/tag/v0.2.0-dev.33.37) im Trockenlauf geprüft. Der Mehrspielerbetrieb ist ungeprüft. Probiere den Wechsel zuerst auf einer Testkopie aus. Sichere neben der Welt auch `enshrouded_server.json` sowie `kiln/config/`, `kiln/mods/` und `kiln/data/`. Die Türmodi gehören zum jeweiligen Weltstand.
+**0.5.0-alpha.2 ist eine Vorabversion.** Beide Pakete setzen mindestens Mod-API 0.2.79 voraus. Die Serverkonfiguration haben wir mit 0.5.0-alpha.1 und [Kiln 33.37](https://github.com/frostdev-ops/kiln/releases/tag/v0.2.0-dev.33.37) im Trockenlauf geprüft. Der Mehrspielerbetrieb ist ungeprüft. Probiere den Wechsel zuerst auf einer Testkopie aus. Sichere neben der Welt auch `enshrouded_server.json` sowie `kiln/config/`, `kiln/mods/` und `kiln/data/`. Die Türmodi gehören zum jeweiligen Weltstand.
 
 1. Stoppe den leeren Testserver. Sichere Welt, Konfiguration und Mods. Installiere auf dem Server die passende Laufzeitumgebung nach der [Kiln-Anleitung](https://frostdev.io/kiln/wiki/servers).
 2. Vergleiche die SHA-256 des ZIPs mit der veröffentlichten Prüfsumme. Entpacke das ZIP einmal und lege die geschlossene Datei mit der Endung `.kiln` in `kiln/mods/`. Entferne vorher ältere Versionen und andere Türmods.
@@ -63,7 +63,7 @@ Mit `/ds build manual` stellst du alle Türen, die du jetzt baust, auf Handbetri
 
 `/ds` zeigt deine Einstellungen an. `/ds display` schaltet die automatischen Hinweise um, `/ds keys` die Verarbeitung der Tastenkürzel. Mit Kiln findest du diese Einstellungen und die Bauvorgabe unter **Server → DoorSense**.
 
-Für Tastenkürzel installierst du auf deinem Client zusätzlich Kiln und die Datei aus dem separaten ZIP **DoorSense Keys** in `kiln/mods/`. Unter **Tastenbelegung → DoorSense** kannst du die Tasten ändern oder entfernen. **Strg+F9** schaltet die Hinweise um. Zum Entfernen bei beendetem Spiel nur das Tastenpaket herausnehmen.
+Für Tastenkürzel installierst du auf deinem Client zusätzlich Kiln und [DoorSense Keys](#doorsense-keys-auf-dem-client). Unter **Tastenbelegung → DoorSense** kannst du die Tasten ändern oder entfernen. **Strg+F9** schaltet die Hinweise um. Zum Entfernen bei beendetem Spiel nur das Tastenpaket aus dem Profil oder dem Spielordner nehmen.
 
 ## Welche Türen reagieren?
 
@@ -80,6 +80,23 @@ Mit den Standardwerten bleibt die Tür offen, solange sich Figuren oder Tiere im
 Öffnest du die Tür selbst mit **E**, lässt DoorSense sie offen. Wenn du selbst schließt, verlasse den Bereich, bevor du dich erneut näherst. Registrierte Schutzzonen oder Schutzobjekte können die Automatik in der ganzen Welt ausschalten. Vermeide andere Mods, die Türen steuern oder die Benutzung einschränken.
 
 ## Aktualisieren oder entfernen
+
+### DoorSense Keys auf dem Client
+
+Bis einschließlich 0.5.0-alpha.1 fehlt Keys die GitHub-Updatequelle. Wechsle einmal von Hand. Wer keine Tastenkürzel braucht, kann Keys weglassen.
+
+1. Beende das Spiel. Sichere die bisherige Keys-Datei außerhalb von `kiln/mods/` oder notiere dir die bisherige Profilversion und behalte das alte ZIP.
+2. Lade unter [GitHub Releases](https://github.com/Korwerk-Mods/enshrouded-doorsense/releases) das **Keys-ZIP** ab `korwerk-doorsense-keys-0.5.0-alpha.2.zip` herunter. Vergleiche die SHA-256 mit `SHA256SUMS`.
+3. Für Updatehinweise entferne die alte Kopie aus dem Spielordner und importiere das ZIP im Launcher über **Spielen → Hinzufügen**. Wähle im gewünschten Profil die neue Keys-Version aus. Wenn du beim Spielordner bleibst, entpacke das ZIP einmal und ersetze die bisherige `.kiln` in `kiln/mods/`. Nutze nur eine der beiden Installationsarten.
+4. Prüfe nach dem Start in `kiln/logs/kiln.log`, dass `korwerk-doorsense-keys` genau einmal mit der gewählten Version lädt.
+
+Für den Rückweg beende das Spiel. Wähle die vorige Profilversion oder importiere das alte ZIP erneut. Kam Keys vorher aus dem Spielordner, entferne die neue Kopie aus dem Profil oder dem Ordner und lege die gesicherte Datei zurück.
+
+Bei der [Updatesuche in Kiln 33.37](https://github.com/frostdev-ops/kiln/blob/v0.2.0-dev.33.37/docs/kiln/modding/updates.md) zählt die neueste Version in der Bibliothek. Eine Datei allein im Spielordner erfasst die Suche nicht. Auch die [Serveransicht](https://github.com/frostdev-ops/kiln/blob/v0.2.0-dev.33.37/launcher/src/pages/servers/serverModUpdates.ts) braucht einen passenden Bibliothekseintrag. Eine selbst gewählte Quelle oder eine Installation aus dem Nexus-Katalog hat Vorrang vor den Angaben im Paket. Ein GitHub-Hinweis öffnet die Downloadseite. Das Updatebanner für Kiln selbst betrifft Launcher und Laufzeit.
+
+### DoorSense auf dem Server
+
+Verwende das ZIP ohne `-keys` im Namen. Im Serverlog muss nach dem Wechsel `korwerk-doorsense` mit der gewählten Version laden.
 
 Unter [GitHub Releases](https://github.com/Korwerk-Mods/enshrouded-doorsense/releases) findest du die Vorabversionen und ihre Prüfsummen. Stoppe zuerst den leeren Server und warte, bis er alle Daten gespeichert hat. Sichere dann Welt, Konfiguration, Mods und Kiln-Daten gemeinsam. Tausche die Datei aus und wiederhole nach dem Neustart die Kontrolle. Entferne den Prototyp `indy-door` von Hand, weil er eine andere Mod-ID hat.
 

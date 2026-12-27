@@ -10,7 +10,7 @@ An unofficial Enshrouded community mod by Korwerk for Windows dedicated servers.
 
 ## Before you install
 
-**0.5.0-alpha.1 is a prerelease.** Both packages require mod API 0.2.79 or later. We checked the server configuration in a dry run with [Kiln 33.37](https://github.com/frostdev-ops/kiln/releases/tag/v0.2.0-dev.33.37). Multiplayer remains unverified. Try the update on a separate copy first. Back up the world together with `enshrouded_server.json`, `kiln/config/`, `kiln/mods/` and `kiln/data/`. Saved door modes belong to the matching world revision.
+**0.5.0-alpha.2 is a prerelease.** Both packages require mod API 0.2.79 or later. We checked the server configuration in a dry run with 0.5.0-alpha.1 and [Kiln 33.37](https://github.com/frostdev-ops/kiln/releases/tag/v0.2.0-dev.33.37). Multiplayer remains unverified. Try the update on a separate copy first. Back up the world together with `enshrouded_server.json`, `kiln/config/`, `kiln/mods/` and `kiln/data/`. Saved door modes belong to the matching world revision.
 
 1. Stop the empty test server and back up the world, configuration and mods. Install the matching Kiln runtime on the server following the [Kiln instructions](https://frostdev.io/kiln/wiki/servers).
 2. Compare the ZIP's SHA-256 with the published checksum. Extract the ZIP once. Put the unopened `.kiln` file in `kiln/mods/` on the server. Remove older versions and other door controllers first.
@@ -65,7 +65,7 @@ Both **irrigation gates** start in Manual mode and ignore your build preset. To 
 
 Use `/ds` to see your settings, `/ds display` to toggle automatic prompts and `/ds keys` to toggle server handling of shortcuts. With Kiln, find these settings and your build preset under **Server → DoorSense**.
 
-For shortcuts, install Kiln on your client and put the file from the separate **DoorSense Keys** ZIP in `kiln/mods/`. Rebind or clear shortcuts under **Key bindings → DoorSense**. **Ctrl+F9** toggles prompts. To uninstall, close the game and remove the keys package.
+For shortcuts, install Kiln and [DoorSense Keys](#doorsense-keys-on-the-client) on your client. Rebind or clear shortcuts under **Key bindings → DoorSense**. **Ctrl+F9** toggles prompts. To uninstall, close the game and remove Keys from your profile or game folder.
 
 ## Which doors respond?
 
@@ -77,6 +77,23 @@ For shortcuts, install Kiln on your client and put the file from the separate **
 - If you open a door with **E**, DoorSense leaves it open. After closing a door by hand, leave the area before approaching again. Registered protection zones or protected objects can disable automation across the world. Avoid other mods that control doors or override interaction permissions.
 
 ## Updates and removal
+
+### DoorSense Keys on the client
+
+Keys versions up to and including 0.5.0-alpha.1 have no GitHub update source. Update once by hand. Skip Keys if you don't use shortcuts.
+
+1. Close the game. Back up your old Keys file outside `kiln/mods/`, or note the version in your profile and keep the old ZIP.
+2. Download the **Keys ZIP** from [GitHub Releases](https://github.com/Korwerk-Mods/enshrouded-doorsense/releases), starting with `korwerk-doorsense-keys-0.5.0-alpha.2.zip`. Check its SHA-256 against `SHA256SUMS`.
+3. For update notices, remove the old copy from your game folder and import the ZIP through **Play → Add** in the launcher. Select the new Keys version in your profile. If you prefer the game folder, extract the ZIP once and replace the old `.kiln` file in `kiln/mods/`. Use only one installation method.
+4. After launch, check `kiln/logs/kiln.log` for exactly one load of `korwerk-doorsense-keys` at the selected version.
+
+To roll back, close the game. Select the previous profile version or import the old ZIP again. If you originally used the game folder, remove the new copy from the profile or folder and put the backup back in place.
+
+[Kiln 33.37 checks](https://github.com/frostdev-ops/kiln/blob/v0.2.0-dev.33.37/docs/kiln/modding/updates.md) the newest version in your Library. It skips files that exist only in the game folder. The [server view](https://github.com/frostdev-ops/kiln/blob/v0.2.0-dev.33.37/launcher/src/pages/servers/serverModUpdates.ts) also needs a matching Library entry. A source you set yourself or a Nexus Catalog install takes priority over the package's source. A GitHub notice links to the download page. Kiln's own update banner is for the launcher and runtime.
+
+### DoorSense on the server
+
+Use the ZIP without `-keys` in the name. After the update, check the server log for `korwerk-doorsense` loading at the selected version.
 
 Check [GitHub Releases](https://github.com/Korwerk-Mods/enshrouded-doorsense/releases) for prereleases and checksums. Stop the empty server and wait for the final save. Back up the world, configuration, mods and Kiln data together. Replace the old file, restart and repeat the checks. Remove the prototype `indy-door` manually because its ID differs. To uninstall, remove DoorSense while stopped and restart. Check manual doors after rejoining. To roll back, restore the previous compatible version and, if necessary, the matching backup.
 
