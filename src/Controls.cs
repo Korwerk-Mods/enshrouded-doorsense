@@ -26,7 +26,7 @@ public sealed partial class DoorSense
     private const string Equip = "Bauhammer oder Tür auswählen. / Equip a hammer or door.";
     private sealed record Preferences(bool Display, bool Keys);
 
-    private Builder GetBuilder(Player player)
+    internal Builder GetBuilder(Player player)
     {
         if (builders.TryGetValue(player.Entity, out var b) && SamePlayer(b.Player, [player])) return b;
         b = new(player);
@@ -61,7 +61,7 @@ public sealed partial class DoorSense
     private static ServerPage Page(Builder b) => new([
         new ServerChoiceRow { Id = "build", Label = "Neue Türen / New doors",
             Options = [new("off", "Keine Vorgabe / No preset"), .. Modes],
-            Value = b.Preset is { } m ? Modes[(int)m].Value : "off" },
+            Value = b.PresetAt(Environment.TickCount64) is { } m ? Modes[(int)m].Value : "off" },
         new ServerToggleRow { Id = "display", Label = "Hinweise / Prompts", Value = b.Display },
         new ServerToggleRow { Id = "keys", Label = "Tastenkürzel / Hotkeys", Value = b.Keys },
         new ServerTextRow { Id = "help", Text = "DoorSense Keys → Kiln · Tastenbelegung / Key bindings" },
@@ -96,7 +96,7 @@ public sealed partial class DoorSense
     }
 
     private static string Status(Builder b) =>
-        $"DoorSense · build {(b.Preset is { } m ? Modes[(int)m].Value : "off")} · display {(b.Display ? "on" : "off")} · keys {(b.Keys ? "on" : "off")}";
+        $"DoorSense · build {(b.PresetAt(Environment.TickCount64) is { } m ? Modes[(int)m].Value : "off")} · display {(b.Display ? "on" : "off")} · keys {(b.Keys ? "on" : "off")}";
 
     private void Command(CommandContext ctx)
     {
@@ -120,7 +120,7 @@ public sealed partial class DoorSense
                 }
                 else if (action == "details" && HasKeys(b) && Building(held))
                 {
-                    if (hints?.SendTo(id, new DoorMenu(0, null, b.Preset, request)) != true) Feedback(b, Equip);
+                    if (hints?.SendTo(id, new DoorMenu(0, null, b.PresetAt(Environment.TickCount64), request)) != true) Feedback(b, Equip);
                 }
                 else Feedback(b, Hammer(held) ? Denied : Equip);
                 return;
@@ -162,7 +162,7 @@ public sealed partial class DoorSense
         var choice = new Choice(door, hammer, now + 30000, ++serial);
         b.Prompt = choice;
         var current = ReadMode(door);
-        if (request > 0 && hints?.SendTo(id, new DoorMenu(choice.Number, current, b.Preset, request)) == true) return;
+        if (request > 0 && hints?.SendTo(id, new DoorMenu(choice.Number, current, b.PresetAt(Environment.TickCount64), request)) == true) return;
         var title = $"DoorSense · {Modes[(int)current].Label}\n";
         if (!Chat.ClientFeatures(id).HasFlag(ChatClientFeatures.Click))
         {

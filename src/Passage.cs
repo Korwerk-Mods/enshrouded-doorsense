@@ -8,6 +8,12 @@ internal sealed class Passage
     private uint requested;
     private uint? emptySince;
 
+    internal void Adopt()
+    {
+        emptySince = null;
+        State = Phase.Open;
+    }
+
     internal bool? Plan(uint clock, bool safe, bool open, bool near, bool occupied)
     {
         if (State == Phase.Stopped)

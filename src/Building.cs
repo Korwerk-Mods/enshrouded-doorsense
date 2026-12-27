@@ -9,17 +9,23 @@ public sealed partial class DoorSense
     internal sealed class Builder(Player player)
     {
         internal readonly Player Player = player;
-        internal Mode? Preset;
+        internal Mode? Preset
+        {
+            get;
+            set { field = value; switchedAt = null; }
+        }
         private long? switchedAt;
+
+        internal Mode? PresetAt(long now)
+        {
+            if (switchedAt is { } since && now - since >= 2000) Preset = null;
+            return Preset;
+        }
 
         internal void WatchTool(string? held, long now)
         {
-            if (Preset == null || Building(held)) switchedAt = null;
-            else if (now - (switchedAt ??= now) >= 2000)
-            {
-                Preset = null;
-                switchedAt = null;
-            }
+            if (PresetAt(now) == null || Building(held)) switchedAt = null;
+            else switchedAt ??= now;
         }
 
         internal Choice? Prompt;
@@ -31,9 +37,9 @@ public sealed partial class DoorSense
     }
 
     private readonly Dictionary<EntityId, Builder> builders = [];
-    private readonly List<(BuildEvent Event, Player Player)> placements = [];
-    private readonly List<(ulong Step, EntityId Entity)> joined = [];
-    private readonly Dictionary<EntityId, Placement> pending = [];
+    internal readonly List<(ulong Step, uint ItemId, WorldPosition Position, Player Player)> placements = [];
+    internal readonly List<(ulong Step, EntityId Entity)> joined = [];
+    internal readonly Dictionary<EntityId, Placement> pending = [];
     internal sealed record Placement(PlacedProp Door, Player Player, Mode? Preset, long Expires)
     {
         internal bool Current(PlacedProp? door, IReadOnlyList<Player> players, long now) =>
@@ -93,23 +99,24 @@ public sealed partial class DoorSense
             Forget(e.Target);
         }
         if (e.Kind == BuildKind.PlaceProp && Players.Available && Players.Find(e.Player) is { } player)
-            placements.Add((e, player));
+            placements.Add((e.Step, e.ItemId, e.Position, player));
     }
 
-    private void FinishPlacements(IReadOnlyList<Player> players)
+    internal void FinishPlacements(IReadOnlyList<Player> players, long now,
+        Func<EntityId, PlacedProp?> prop, Action<EntityId> removeMode)
     {
         foreach (var (step, id) in joined)
         {
-            if (Build.Prop(id) is not { } door || !Standard(door)) continue;
-            var matches = placements.Where(p => p.Event.Step == step &&
-                MatchesBuild(p.Event.ItemId, p.Event.Position, door)).ToList();
+            if (prop(id) is not { } door || !Standard(door)) continue;
+            var matches = placements.Where(p => p.Step == step &&
+                MatchesBuild(p.ItemId, p.Position, door)).ToList();
             if (matches.Count != 1) continue;
-            if (Storage) EntityData.Remove(id, Key);
-            var (e, player) = matches[0];
-            if (joined.Any(j => j.Step == step && j.Entity != id && Build.Prop(j.Entity) is { } other &&
+            var e = matches[0];
+            if (joined.Any(j => j.Step == step && j.Entity != id && prop(j.Entity) is { } other &&
                 MatchesBuild(e.ItemId, e.Position, other))) continue;
-            if (BuilderRights(player, players))
-                pending[id] = new(door, player, GetBuilder(player).Preset, Environment.TickCount64 + 500);
+            removeMode(id);
+            if (BuilderRights(e.Player, players))
+                pending[id] = new(door, e.Player, Watergate(door) ? null : GetBuilder(e.Player).PresetAt(now), now + 500);
         }
     }
 
@@ -138,7 +145,9 @@ public sealed partial class DoorSense
             if (!Storage || !Bases.MayBuildAvailable) { builders.Clear(); pending.Clear(); return; }
             foreach (var (id, builder) in builders)
                 if (!BuilderRights(builder.Player, players)) builders.Remove(id);
-            if (placements.Count > 0) FinishPlacements(players);
+            if (placements.Count > 0)
+                FinishPlacements(players, Environment.TickCount64, Build.Prop,
+                    id => { if (Storage) EntityData.Remove(id, Key); });
             if (pending.Count > 0) CheckPlacements(players);
             foreach (var player in players)
             {
@@ -190,14 +199,18 @@ public sealed partial class DoorSense
     private void SetMode(PlacedProp door, Mode mode)
     {
         if (dry || !Bases.Available || !Saves.Available || Bases.At(door.Position) is not { } site) return;
-        if (mode == Mode.Players) EntityData.Remove(door.Entity, Key);
+        if (mode == DefaultMode(door)) EntityData.Remove(door.Entity, Key);
         else EntityData.Set(door.Entity, Key, Setting.For(door, site.Id.Value, mode, Born(door.Entity), Generation));
-        ModeChanged(door.Entity);
+        ModeChanged(door.Entity, mode);
     }
 
-    internal void ModeChanged(EntityId id)
+    internal void ModeChanged(EntityId id, Mode mode)
     {
-        if (!doors.TryGetValue(id, out var entry) || entry.Run.State != Phase.Open) Forget(id);
+        pending.Remove(id);
+        orders.Remove(id);
+        if (doors.TryGetValue(id, out var entry) && (entry.Run.State is Phase.Opening or Phase.Closing ||
+            mode == Mode.Manual && (entry.Direct != null || entry.Direction != null)))
+            doors.Remove(id);
         foreach (var builder in builders.Values)
             if (builder.Prompt?.Door.Entity == id) builder.Prompt = null;
     }

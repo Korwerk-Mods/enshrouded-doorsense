@@ -2,7 +2,7 @@
   <PropertyGroup>
     <KilnModId>korwerk-doorsense</KilnModId>
     <KilnModName>Korwerk DoorSense</KilnModName>
-    <Version>0.4.0-alpha.1</Version>
+    <Version>0.4.0-alpha.2</Version>
     <DebugType>none</DebugType>
     <Authors>Korwerk</Authors>
     <Description>Steuert Basistüren für Spieler und Überlebende.</Description>

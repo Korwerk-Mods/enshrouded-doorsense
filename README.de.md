@@ -2,13 +2,13 @@
 
 [English](README.md) · [Versionshinweise](RELEASE.md) · [MIT](LICENSE)
 
-Geh auf deine selbst gebaute Tür zu und schau sie an. Sobald das Spiel dir die Tür als Ziel für **E** anbietet, kann DoorSense sie öffnen. Du kannst direkt durchgehen. Die Tür schließt sich wieder, wenn der Durchgang frei ist.
+Geh direkt auf deine selbst gebaute Tür zu und schau sie an. DoorSense kann sie schon öffnen, bevor der Hinweis für **E** erscheint. Große Türen öffnen aus bis zu 3,4 Metern, kleine Türen und freigeschaltete Bewässerungsschleusen aus bis zu 2,8 Metern. Beim riesigen Gittertor und beim runden Riesentor steigt die Reichweite mit deinem Lauftempo auf höchstens 6 Meter. Wenn der Durchgang frei ist, schließt sich die Tür wieder.
 
 DoorSense ist eine inoffizielle Community-Mod von Korwerk für Enshrouded. Sie läuft auf dem Windows-Dedicated-Server. Spieler brauchen weder Kiln noch eine Mod. Keen Games ist an diesem Projekt nicht beteiligt.
 
 ## Installation
 
-**0.4.0-alpha.1 ist eine Vorabversion.** Der Einzeltest lief mit Serverbuild 27410843, Steam-Client 27410447 und [Kiln 0.2.0-dev.33.36](https://github.com/frostdev-ops/kiln/releases/tag/v0.2.0-dev.33.36). Der Mehrspielertest steht aus. Probiere den Wechsel zuerst auf einer Testkopie aus. Sichere neben der Welt auch `enshrouded_server.json` sowie `kiln/config/`, `kiln/mods/` und `kiln/data/`. Die Türmodi gehören zum jeweiligen Weltstand.
+**0.4.0-alpha.2 ist eine Vorabversion.** Ein Spieler prüfte die Änderungen während der Entwicklung mit Serverbuild 27410843, Steam-Client 27410447 und [Kiln 0.2.0-dev.33.36](https://github.com/frostdev-ops/kiln/releases/tag/v0.2.0-dev.33.36). Der Mehrspielertest steht aus. Probiere den Wechsel zuerst auf einer Testkopie aus. Sichere neben der Welt auch `enshrouded_server.json` sowie `kiln/config/`, `kiln/mods/` und `kiln/data/`. Die Türmodi gehören zum jeweiligen Weltstand.
 
 1. Stoppe den leeren Testserver. Sichere Welt, Konfiguration und Mods. Installiere auf dem Server die passende Laufzeitumgebung nach der [Kiln-Anleitung](https://frostdev.io/kiln/wiki/servers).
 2. Vergleiche die SHA-256 des ZIPs mit der veröffentlichten Prüfsumme. Entpacke das ZIP einmal und lege die geschlossene Datei mit der Endung `.kiln` in `kiln/mods/`. Entferne vorher ältere Versionen und andere Türmods.
@@ -21,7 +21,7 @@ Du brauchst Baurecht und aktivierten Textchat. Bleib in Sichtweite und höchsten
 
 | Modus | Wer öffnet automatisch? |
 | --- | --- |
-| `players` | Spieler mit passendem E-Ziel. Das gilt auch für Türen ohne Einstellung. |
+| `players` | Nur Spieler. Das ist die Voreinstellung für alle unterstützten Türen außer Bewässerungsschleusen. |
 | `all` | Diese Spieler und die Überlebenden der Basis, einschließlich Handwerkern |
 | `barn` | Spieler und zahme Tiere dieser Basis. Vorbeilaufende NPCs lösen die Automatik nicht aus. |
 | `animals` | Spieler, Überlebende und [zahme Tiere](https://github.com/frostdev-ops/kiln/blob/v0.2.0-dev.33.34/docs/kiln/services/animals.md), deren Zuhause in dieser Basis liegt |
@@ -33,6 +33,8 @@ Mit **DoorSense Keys** kannst du Türen ohne Unterbrechung bauen. Um eine Tür e
 - **Strg+F7** wechselt mit jedem Druck zum nächsten Modus. Auf „Manuell“ folgen „Nur Spieler“, „Spieler + NPCs“, „Spieler + zahme Tiere“ und „Spieler + NPCs + zahme Tiere“. Danach beginnt die Reihe von vorn.
 - **Strg+F8** öffnet die Details. Unter „Diese Tür“ kannst du auch „Nur NPCs“ wählen. Von dort führt die Schnellwahl zu „Manuell“. Mit **Esc** schließt du das Fenster ohne Änderung.
 - Unter „Neue Türen“ wählst du deine persönliche Bauvorgabe oder schaltest sie aus. Hältst du eine Tür oder zielst mit dem Hammer auf keine bearbeitbare Tür, öffnet **Strg+F8** direkt die Bauvorgabe.
+
+Beide **Bewässerungsschleusen** beginnen im Modus „Manuell“. Die Bauvorgabe gilt für sie nicht. Willst du eine Schleuse automatisieren, ziele mit dem Bauhammer auf sie und drücke **Strg+F7** für „Nur Spieler“ oder wähle mit **Strg+F8** den Modus unter „Diese Tür“.
 
 Ohne das Zusatzpaket siehst du die Auswahl nach dem Setzen einer Tür oder beim Zielen mit dem Bauhammer im Chat. Mit [Kiln-Chat](https://github.com/frostdev-ops/kiln/blob/v0.2.0-dev.33.34/docs/kiln/services/chat.md) kannst du einen Modus anklicken. Ohne Kiln tippst du den angezeigten Befehl mit der Nummer und einem Modus ein, etwa `/ds pick 7 all`. Mit `/ds door` rufst du die Auswahl am Hammerziel erneut auf. Jede Türauswahl gilt einmal und höchstens 30 Sekunden. Die nächste ersetzt die vorige. Lege den Hammer vor dem Durchgehen wieder weg.
 
@@ -46,11 +48,17 @@ Für Tastenkürzel installierst du auf deinem Client zusätzlich Kiln und die Da
 
 ## Welche Türen reagieren?
 
-Für Spieler müssen kleine und große herstellbare Türen in einer Bauzone bei freier Sicht das persönliche Interaktionsziel sein. Hinter dir kann die Tür deshalb geschlossen bleiben. Schlösser, Geheimtüren und erkannte Schaltungen sind ausgenommen.
+DoorSense erkennt in deiner Bauzone auch runde Türen, Gartentore und Doppeltüren. Schlösser, Geheimtüren und erkannte Schaltungen sind ausgenommen.
 
-Im Umkreis von drei Metern können auch andere Figuren und Tiere die Tür offen halten. Sobald der Bereich frei ist, wartet DoorSense etwa eine Sekunde. Die Mod schließt nur selbst geöffnete Türen. Verliert sie die Zuordnung zum Spieler oder ist der Türzustand unklar, kann die Tür offen bleiben.
+Für das frühe Öffnen müssen Blick und Laufweg auf dieselbe sichtbare Tür zeigen. Wenn du kurz davor abbiegst, kann sie schon offen sein. Hat das Spiel bereits ein Ziel für **E** gewählt, hat dieses Ziel Vorrang. Bei Schwingtüren wählt DoorSense die Öffnungsrichtung danach, von welcher Seite du kommst. Zum Schließen darfst du schon um die Ecke gegangen sein.
 
-Die Handbedienung hat Vorrang. Wenn du selbst schließt, verlasse den Bereich, bevor du dich erneut näherst. Registrierte Schutzzonen oder Schutzobjekte können die Automatik in der ganzen Welt ausschalten. Vermeide andere Mods, die Türen steuern oder die Benutzung einschränken.
+Bei „Nur Spieler“ und „Spieler + zahme Tiere“ hindert DoorSense auch die Bewohner deiner Basis daran, die Tür selbst zu öffnen. Liegt das Bett hinter der Tür, braucht der Bewohner einen anderen Zugang.
+
+In den drei Modi mit NPCs dürfen Bewohner die Tür selbst öffnen. Erkennt DoorSense die Öffnung eindeutig, schließt die Mod hinter ihnen. Bei „Manuell“ startet DoorSense keinen neuen automatischen Durchgang. Hat die Mod die Tür vor dem Wechsel geöffnet, kann sie die Tür noch einmal schließen.
+
+Solange sich Figuren oder Tiere im Umkreis von drei Metern aufhalten, bleibt die Tür offen. Ist der Bereich etwa eine Sekunde lang frei, schließt DoorSense die Tür. Wenn unklar ist, wer sie geöffnet hat oder in welchem Zustand sie ist, kann sie offen bleiben.
+
+Öffnest du die Tür selbst mit **E**, lässt DoorSense sie offen. Wenn du selbst schließt, verlasse den Bereich, bevor du dich erneut näherst. Registrierte Schutzzonen oder Schutzobjekte können die Automatik in der ganzen Welt ausschalten. Vermeide andere Mods, die Türen steuern oder die Benutzung einschränken.
 
 ## Aktualisieren oder entfernen
 

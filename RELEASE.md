@@ -1,5 +1,29 @@
 # DoorSense – Smart Automatic Doors
 
+## 0.4.0-alpha.2 · English
+
+Doors can now open before the **E** prompt appears. Walk straight towards the door and look at it. Swinging doors open away from you. Small doors can open from 2.8 metres and large doors from 3.4 metres. The two huge gates use your speed to extend that range to at most 6 metres. They can still slow you down.
+
+- **Residents** can no longer open doors themselves in **Players only** or **Players + tame animals**. Leave another route to their beds. In modes that allow NPCs, DoorSense closes the door after a confirmed resident interaction once the passage is clear. In Manual mode, DoorSense leaves resident interactions to the game.
+- **Irrigation gates** start in Manual and ignore build presets. Enable each gate separately with the hammer and **Ctrl+F7** or **Ctrl+F8** in DoorSense Keys, or use the chat menu.
+- Closing a door by hand still takes priority after a mode change. Build presets now expire after two seconds away from the hammer or door, and ambiguous placements preserve existing settings.
+
+On a Windows dedicated server with Kiln, stop the empty server and back up the world, configuration, mods and Kiln data together. Extract `korwerk-doorsense-0.4.0-alpha.2.zip` once and replace the old package in `kiln/mods/` with the unopened `.kiln` file. Players need no download. The optional `korwerk-doorsense-keys-0.4.0-alpha.2.zip` provides the same shortcuts and settings window. See the [installation and rollback guide](README.md).
+
+One player tested 40 door models across development builds. The two irrigation gates stayed manual by default. Automatic opening of irrigation gates and multiplayer remain unverified.
+
+## 0.4.0-alpha.2 · Deutsch
+
+Türen können sich jetzt öffnen, bevor der Hinweis für **E** erscheint. Geh gerade auf die Tür zu und schau sie an. Schwingtüren öffnen sich von dir weg. Kleine Türen reagieren aus bis zu 2,8 Metern, große aus bis zu 3,4 Metern. Bei den beiden Riesentoren steigt der Abstand mit deinem Tempo auf höchstens 6 Meter. Sie können dich weiterhin kurz bremsen.
+
+- **Bewohner** können Türen bei **Nur Spieler** und **Spieler + zahme Tiere** auch selbst nicht mehr öffnen. Lass ihnen einen anderen Weg zu ihren Betten. In den Modi mit NPCs schließt DoorSense nach einer eindeutig erkannten Bedienung durch einen Bewohner, sobald der Durchgang frei ist. Bei „Manuell“ überlässt die Mod die Bedienung durch Bewohner dem Spiel.
+- **Bewässerungsschleusen** beginnen im Modus „Manuell“ und ignorieren die Bauvorgabe. Aktiviere jede Schleuse einzeln mit dem Hammer und **Strg+F7** oder **Strg+F8** in DoorSense Keys. Alternativ nutze die Auswahl im Chat.
+- Schließt du eine Tür von Hand, bleibt sie auch nach einem Moduswechsel zunächst zu. Die Bauvorgabe endet nach zwei Sekunden ohne Hammer oder Tür. Ist die Zuordnung beim Bauen unklar, bleiben vorhandene Einstellungen erhalten.
+
+Stoppe den leeren Windows-Dedicated-Server mit Kiln und sichere Welt, Konfiguration, Mods und Kiln-Daten gemeinsam. Entpacke `korwerk-doorsense-0.4.0-alpha.2.zip` einmal und ersetze das alte Paket in `kiln/mods/` durch die ungeöffnete `.kiln`-Datei. Spieler brauchen keinen Download. Das optionale Paket `korwerk-doorsense-keys-0.4.0-alpha.2.zip` bietet die gewohnten Tastenkürzel und das Einstellungsfenster. Einzelheiten stehen in der [Anleitung zu Installation und Rückbau](README.de.md).
+
+Ein Spieler hat während der Entwicklung insgesamt 40 Türmodelle getestet. Beide Bewässerungsschleusen blieben wie vorgesehen im Handbetrieb. Die Automatik der Schleusen und der Mehrspielerbetrieb sind noch ungeprüft.
+
 ## 0.4.0-alpha.1 · English
 
 Choose who opens each door. At a barn, use **Players + tame animals** to let your animals reach the trough without a passing crafter opening the door. At a workshop, pick **Players + NPCs**. Doors without a saved mode still open for players only.

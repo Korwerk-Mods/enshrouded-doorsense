@@ -1,5 +1,6 @@
 using Kiln;
 using System;
+using System.Collections.Generic;
 using System.Numerics;
 using System.Text.Json;
 using Xunit;
@@ -9,9 +10,179 @@ namespace Korwerk.DoorSense;
 public class ModeTests
 {
     private static readonly Guid Home = Guid.NewGuid();
+    private static readonly Player Builder = new() { Entity = new(3), AccountId = 3, State = PlayerState.InGame,
+        Permissions = PlayerPermissions.EditBase, PermissionsKnown = true };
     private static readonly PlacedProp Door = new(new(101), Guid.NewGuid(),
         "Prop_Door_Small_Wood_buildingset_Crafted", new(10, 0, 0), Quaternion.Identity,
         Vector3.One, 42, TemplateKind.Prop, PropFlags.Placed);
+
+    private static readonly DoorSense.Opener Smith = new(new(1029), null, 7);
+
+    [Theory]
+    [InlineData("all", Ecs.DirectionalState.Front)]
+    [InlineData("animals", Ecs.DirectionalState.Back)]
+    [InlineData("survivors", Ecs.DirectionalState.Back)]
+    public void DirectResidentOpeningWaitsForClearPassage(string command, Ecs.DirectionalState direction)
+    {
+        Assert.True(DoorSense.ParsePreset(command, out var mode));
+        var mod = new DoorSense();
+        var entry = mod.Track(Door, 12, 12);
+        entry.Begin(mode!.Value, Smith, 916, 60823, 1065066687968);
+        Assert.Null(entry.Run.Plan(1, false, false, false, true));
+        Assert.True(entry.Direct!.Accept(Smith.Entity, 916, 60824, true));
+        Assert.False(entry.Observe(60824, true, false, 12, 1065066687968, Ecs.DirectionalState.Idle));
+        Assert.Null(entry.Opener);
+        Assert.True(entry.Observe(60854, true, true, 1065066687968, 1065066687968, direction));
+        Assert.Same(Smith, entry.Opener);
+        Assert.Null(entry.Direct);
+        Assert.Equal(Phase.Open, entry.Run.State);
+        Ecs.ServerToggleState t = new() { state = true };
+        t.lastChange.value = 1065066687968;
+        Assert.True(DoorSense.Expected(t, direction, 1065066687968, true, entry.Direction!.Value));
+        Assert.False(DoorSense.Expected(t, Ecs.DirectionalState.Idle, 1065066687968, true, entry.Direction.Value));
+        Assert.Null(entry.Run.Plan(32, true, true, false, true));
+        Assert.Null(entry.Run.Plan(100, true, true, false, false));
+        Assert.Null(entry.Run.Plan(159, true, true, false, false));
+        Assert.False(entry.Run.Plan(160, true, true, false, false));
+    }
+
+    [Fact]
+    public void MissingOrConflictingEvidenceNeverAdoptsAnOpening()
+    {
+        var mod = new DoorSense();
+        var entry = mod.Track(Door, 12, 12);
+        entry.Begin(Mode.Manual, Smith, 7, 100, 25);
+        entry.Begin(Mode.Players, Smith, 7, 100, 25);
+        entry.Begin(Mode.Barn, Smith, 7, 100, 25);
+        entry.Begin(Mode.All, new(Builder.Entity, Builder), 7, 100, 25);
+        entry.Begin(Mode.All, Smith, 7, 100, 12);
+        Assert.Null(entry.Direct);
+        foreach (var (guest, offer, step, accepted) in new (EntityId, uint, ulong, bool)[] {
+            (Builder.Entity, 7, 101, true), (Smith.Entity, 8, 101, true),
+            (Smith.Entity, 7, 102, true), (Smith.Entity, 7, 101, false) })
+        {
+            entry.Begin(Mode.All, Smith, 7, 100, 25);
+            Assert.False(entry.Direct!.Accept(guest, offer, step, accepted));
+            Assert.False(entry.Observe(131, true, true, 25, 25, Ecs.DirectionalState.Front));
+            Assert.Null(entry.Opener);
+        }
+        foreach (var (step, safe, changed, accepted, direction) in new (ulong, bool, long, long, Ecs.DirectionalState)[] {
+            (161, true, 25, 25, Ecs.DirectionalState.Front), (131, false, 25, 25, Ecs.DirectionalState.Back),
+            (131, true, 26, 25, Ecs.DirectionalState.Back), (131, true, 25, 26, Ecs.DirectionalState.Back),
+            (131, true, 25, 25, Ecs.DirectionalState.Idle) })
+        {
+            entry.Begin(Mode.All, Smith, 7, 100, 25);
+            Assert.True(entry.Direct!.Accept(Smith.Entity, 7, 101, true));
+            Assert.False(entry.Observe(step, safe, true, changed, accepted, direction));
+            Assert.Null(entry.Direct);
+            Assert.Null(entry.Opener);
+        }
+        entry.Begin(Mode.All, Smith, 7, 100, 25);
+        mod.Manual(Door.Entity);
+        Assert.Null(entry.Direct);
+        entry.Begin(Mode.All, Smith, 7, 100, 25);
+        mod.ModeChanged(Door.Entity, Mode.Manual);
+        entry = mod.Track(Door, 12, 12);
+        Assert.Null(entry.Direct);
+        entry.Begin(Mode.All, Smith, 7, 100, 25);
+        Assert.True(entry.Direct!.Accept(Smith.Entity, 7, 101, true));
+        Assert.True(entry.Observe(131, true, true, 25, 25, Ecs.DirectionalState.Front));
+        mod.ModeChanged(Door.Entity, Mode.Manual);
+        Assert.Null(mod.Track(Door, 25, 25).Opener);
+    }
+
+    [Fact]
+    public void OnlyOneUncontestedResidentAttemptCanBeTracked()
+    {
+        var mod = new DoorSense();
+        void Resident() => mod.ResidentAttempt(Door.Entity, Smith, 7, 100, Mode.All, false);
+        void Other() => mod.Manual(Door.Entity);
+
+        Resident();
+        Assert.Equal((Smith, 7u), mod.manual[Door.Entity]);
+        Other();
+        Assert.Null(mod.manual[Door.Entity]);
+        mod.manual.Clear();
+        Other();
+        Assert.Null(mod.manual[Door.Entity]);
+        Resident();
+        Assert.Null(mod.manual[Door.Entity]);
+    }
+
+    [Fact]
+    public void NativeAttemptExcludesPlayersAndArtificialOrCanceledEvents()
+    {
+        Assert.True(DoorSense.NativeAttempt(false, false, false));
+        Assert.False(DoorSense.NativeAttempt(true, false, false));
+        Assert.False(DoorSense.NativeAttempt(false, true, false));
+        Assert.False(DoorSense.NativeAttempt(false, false, true));
+    }
+
+    [Fact]
+    public void OnlyTheConfirmedClosedCraftedDoorCanBeBlocked()
+    {
+        DoorStateResult closed = new(Door.Entity, DoorOpenState.Closed, null);
+        Assert.True(DoorSense.ClosedDoor(Door, closed, false));
+        Assert.False(DoorSense.ClosedDoor(Door, closed with { Door = new(102) }, false));
+        Assert.False(DoorSense.ClosedDoor(Door, closed with { State = DoorOpenState.Unknown, Reason = "StateUnreadable" }, false));
+        Assert.False(DoorSense.ClosedDoor(Door, closed with { State = DoorOpenState.Open }, true));
+        Assert.False(DoorSense.ClosedDoor(Door, closed, true));
+        Assert.False(DoorSense.ClosedDoor(Door with { TemplateName = "Prop_Door_Small_Secret_Crafted" }, closed, false));
+        Assert.False(DoorSense.ClosedDoor(Door with { TemplateName = "Door_Collision_Small_Wooden" }, closed, false));
+    }
+
+    [Theory]
+    [InlineData("players", true, false)]
+    [InlineData("barn", true, false)]
+    [InlineData("manual", false, false)]
+    [InlineData("all", false, true)]
+    [InlineData("animals", false, true)]
+    [InlineData("survivors", false, true)]
+    public void DirectAccessObeysTheDoorMode(string command, bool blocked, bool track)
+    {
+        Assert.True(DoorSense.ParsePreset(command, out var mode));
+        var mod = new DoorSense();
+        Assert.Equal(blocked, mod.ResidentAttempt(Door.Entity, Smith, 7, 100, mode!.Value, false));
+        Assert.Equal(!blocked, mod.manual.ContainsKey(Door.Entity));
+        Assert.Equal(track, mod.manual.GetValueOrDefault(Door.Entity).HasValue);
+        Assert.False(mod.ResidentAttempt(Door.Entity, Smith, 7, 100, mode.Value, true));
+    }
+
+    [Fact]
+    public void OnlyOurOwnDeclineLeavesPlayerAutomationAlone()
+    {
+        var mod = new DoorSense();
+        void Block() => Assert.True(mod.ResidentAttempt(Door.Entity, Smith, 7, 100, Mode.Players, false));
+        void Reply() => mod.Result(Door.Entity, Smith.Entity, 7, 101, false);
+        Block();
+        mod.ExpireDenied(100);
+        Reply();
+        Assert.Empty(mod.manual);
+        Reply();
+        Assert.True(mod.manual.Remove(Door.Entity));
+        Block();
+        mod.ExpireDenied(101);
+        Reply();
+        Assert.True(mod.manual.Remove(Door.Entity));
+        Block();
+        mod.Forget(Door.Entity);
+        Reply();
+        Assert.True(mod.manual.ContainsKey(Door.Entity));
+    }
+
+    [Theory]
+    [InlineData(101, 1029, 7, 101, true)]
+    [InlineData(101, 1029, 7, 102, false)]
+    [InlineData(101, 1029, 8, 101, false)]
+    [InlineData(101, 3, 7, 101, false)]
+    [InlineData(102, 1029, 7, 101, false)]
+    public void OtherResultsStillCountAsManual(uint host, uint guest, uint offer, ulong step, bool accepted)
+    {
+        var mod = new DoorSense();
+        Assert.True(mod.ResidentAttempt(Door.Entity, Smith, 7, 100, Mode.Barn, false));
+        mod.Result(new(host), new(guest), offer, step, accepted);
+        Assert.True(mod.manual.ContainsKey(new(host)));
+    }
 
     [Theory]
     [InlineData("players", true, false, false)]
@@ -55,14 +226,23 @@ public class ModeTests
     }
 
     [Fact]
-    public void AResidentWalkingAroundACornerCanFinishItsOwnPassage()
+    public void APlayerWhoWalkedOnCanFinishTheConfirmedPassageAfterLosingSight()
     {
-        var smith = new DoorSense.Opener(new(1028), null, 4);
-        Assert.True(smith.CanClose(false));
-        Assert.False((smith with { Npc = 0 }).CanClose(false));
-        var player = new DoorSense.Opener(new(1), new Player());
-        Assert.False(player.CanClose(false));
-        Assert.True(player.CanClose(true));
+        var entry = new DoorSense.Entry(Door, 0, 0);
+        Assert.True(entry.Run.Plan(1, true, false, true, true));
+        entry.Run.Confirm(1, true, true);
+        entry.Opener = new(Builder.Entity, Builder);
+        Assert.True(entry.Opener.Current([Builder]));
+        Assert.False(entry.Opener.Current([]));
+        Assert.False((Smith with { Npc = 0 }).Current([]));
+        var mod = new DoorSense();
+        Assert.Null(mod.Plan(entry, 2, 10, true, true, false, entry.Opener, 7, false));
+        var order = mod.Plan(entry, 62, 10, true, true, false, entry.Opener, 7, false);
+        Assert.NotNull(order);
+        Assert.False(order.Open);
+        Assert.Same(entry, order.Entry);
+        Assert.Equal(Builder, order.Owner.Player);
+        Assert.Equal(620, order.Stamp);
     }
 
     [Fact]
@@ -152,13 +332,30 @@ public class ModeTests
     }
 
     [Fact]
+    public void ChangingModeAfterManualCloseStillRequiresAnEmptyThreshold()
+    {
+        var mod = new DoorSense();
+        var run = mod.Track(Door, 0, 0).Run;
+        Assert.True(run.Plan(1, true, false, true, true));
+        run.Confirm(1, true, true);
+        Assert.Null(run.Plan(2, false, false, false, true));
+        Assert.Equal(Phase.Stopped, run.State);
+
+        mod.ModeChanged(Door.Entity, Mode.All);
+        var current = mod.Track(Door, 2, 0).Run;
+        Assert.Null(current.Plan(3, true, false, true, true));
+        Assert.Null(current.Plan(4, true, false, false, false));
+        Assert.True(current.Plan(5, true, false, true, true));
+    }
+
+    [Fact]
     public void ChangingModeLetsAnAutomaticPassageFinish()
     {
         var mod = new DoorSense();
         var run = mod.Track(Door, 0, 0).Run;
         Assert.True(run.Plan(1, true, false, true, false));
         run.Confirm(1, true, true);
-        mod.ModeChanged(Door.Entity);
+        mod.ModeChanged(Door.Entity, Mode.All);
         var current = mod.Track(Door, 1, 0).Run;
         Assert.Null(current.Plan(2, true, true, false, true));
         Assert.Null(current.Plan(3, true, true, false, false));
@@ -245,6 +442,64 @@ public class ModeTests
         }
     }
 
+    [Theory]
+    [InlineData("Tool_Quickbuilder_Hammer", 1999, true)]
+    [InlineData("Tool_Quickbuilder_Hammer", 2000, false)]
+    [InlineData("Tool_Quickbuilder_Hammer", 2016, false)]
+    [InlineData("Prop_Decoration_T0_Door_Crude_Wooden", 1999, true)]
+    [InlineData("Prop_Decoration_T0_Door_Crude_Wooden", 2000, false)]
+    [InlineData("Prop_Decoration_T0_Door_Crude_Wooden", 2016, false)]
+    public void ReturningToBuildingChecksTheElapsedTime(string held, long elapsed, bool keep)
+    {
+        var b = new DoorSense.Builder(new Player()) { Preset = Mode.Barn };
+        b.WatchTool("Sword", 100);
+        b.WatchTool(held, 100 + elapsed);
+        Assert.Equal(keep ? Mode.Barn : (Mode?)null, b.Preset);
+    }
+
+    [Theory]
+    [InlineData("Prop_Door_Small_Watergate")]
+    [InlineData("Prop_Door_Small_Watergate_02")]
+    public void WatergatesRequireAnExplicitChoice(string template)
+    {
+        var gate = Door with { TemplateName = template };
+        Assert.Equal(Mode.Manual, DoorSense.DefaultMode(gate));
+        Assert.Equal(Mode.Players, DoorSense.Next(DoorSense.DefaultMode(gate)));
+        Assert.Equal(Mode.Players, DoorSense.DefaultMode(Door));
+        Assert.True(DoorSense.Standard(gate));
+        var mod = new DoorSense();
+        mod.GetBuilder(Builder).Preset = Mode.All;
+        mod.placements.Add((7, 42, gate.Position, Builder));
+        mod.joined.Add((7, gate.Entity));
+        mod.FinishPlacements([Builder], 100, _ => gate, _ => { });
+        Assert.Null(mod.pending[gate.Entity].Preset);
+    }
+
+    [Theory]
+    [InlineData(2099, true)]
+    [InlineData(2100, false)]
+    public void PlacementChecksExpiryBeforeTheNextToolUpdate(long now, bool keep)
+    {
+        var mod = new DoorSense();
+        var b = mod.GetBuilder(Builder);
+        b.Preset = Mode.Barn;
+        b.WatchTool("Sword", 100);
+        mod.placements.Add((7, 42, Door.Position, Builder));
+        mod.joined.Add((7, Door.Entity));
+        mod.FinishPlacements([Builder], now, _ => Door, _ => { });
+        Assert.Equal(keep ? Mode.Barn : (Mode?)null, mod.pending[Door.Entity].Preset);
+    }
+
+    [Fact]
+    public void ANewPresetDoesNotInheritThePreviousDeadline()
+    {
+        var b = new DoorSense.Builder(new Player()) { Preset = Mode.Barn };
+        b.WatchTool("Sword", 100);
+        b.Preset = Mode.Manual;
+        b.WatchTool("Sword", 2100);
+        Assert.Equal(Mode.Manual, b.Preset);
+    }
+
     [Fact]
     public void ScrollingPastToolsKeepsThePresetForTwoSeconds()
     {
@@ -261,6 +516,16 @@ public class ModeTests
         Assert.Equal(Mode.Manual, b.Preset);
         b.WatchTool("Sword", 7000);
         Assert.Null(b.Preset);
+    }
+
+    [Fact]
+    public void HammerAlsoPausesAVisitorWithoutBuildRights()
+    {
+        var guest = Builder with { Permissions = PlayerPermissions.AccessInventories };
+        var mod = new DoorSense();
+        Assert.False(DoorSense.BuilderRights(guest, [guest]));
+        Assert.True(mod.HoldingHammer(guest.Entity, _ => "Tool_Quickbuilder_Hammer"));
+        Assert.False(mod.HoldingHammer(guest.Entity, _ => "Weapon_Hammer"));
     }
 
     [Fact]
@@ -298,6 +563,36 @@ public class ModeTests
         Assert.False(placement.Current(Door with { Entity = new(102) }, [p], 30));
         Assert.False(placement.Current(Door, [p with { Permissions = default }], 30));
         Assert.False(placement.Current(Door, [], 30));
+    }
+
+    [Theory]
+    [InlineData(7, false, false)]
+    [InlineData(8, true, false)]
+    [InlineData(8, false, true)]
+    public void OnlyAnUnambiguousReplacementCanLoseItsSavedMode(int otherStep, bool duplicateBuild, bool replaced)
+    {
+        var mod = new DoorSense();
+        var other = Door with { Entity = new(102), Position = new(10.05, 0, 0) };
+        var saved = new Dictionary<EntityId, Mode>
+            { [Door.Entity] = Mode.Barn, [other.Entity] = Mode.Manual };
+        mod.placements.Add((7, 42, Door.Position, Builder));
+        if (duplicateBuild) mod.placements.Add(mod.placements[0]);
+        mod.joined.Add((7, Door.Entity));
+        mod.joined.Add(((ulong)otherStep, other.Entity));
+        PlacedProp? Prop(EntityId id) => id == Door.Entity ? Door : id == other.Entity ? other : null;
+
+        mod.FinishPlacements([Builder], 100, Prop, id => saved.Remove(id));
+        Assert.Equal(Mode.Manual, saved.GetValueOrDefault(other.Entity));
+        if (replaced)
+        {
+            Assert.DoesNotContain(Door.Entity, saved);
+            Assert.Equal(Door, Assert.Single(mod.pending).Value.Door);
+        }
+        else
+        {
+            Assert.Equal(Mode.Barn, saved.GetValueOrDefault(Door.Entity));
+            Assert.Empty(mod.pending);
+        }
     }
 
     [Fact]

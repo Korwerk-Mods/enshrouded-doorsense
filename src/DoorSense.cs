@@ -1,4 +1,5 @@
 using Kiln;
+using System.Numerics;
 
 namespace Korwerk.DoorSense;
 
@@ -13,16 +14,60 @@ public sealed partial class DoorSense : Mod
         internal readonly Passage Run = new();
         internal long Changed = changed, Accepted = accepted;
         internal Opener? Opener;
+        internal DirectUse? Direct;
+        internal Ecs.DirectionalState? Direction;
+
+        internal void Begin(Mode mode, Opener resident, uint offer, ulong step, long stamp)
+        {
+            if (OpensForNpcs(mode) && resident.Npc != 0 && stamp > Accepted && stamp > Changed)
+                Direct = new(resident, offer, step, stamp);
+        }
+
+        internal void Stop(uint clock)
+        {
+            Direct = null;
+            Direction = null;
+            Opener = null;
+            Run.Plan(clock, false, false, false, true);
+        }
+
+        internal bool Observe(ulong step, bool safe, bool open, long changed, long accepted, Ecs.DirectionalState direction)
+        {
+            if (Direct is not { } use) return safe && Changed == changed && Accepted == accepted;
+            Direct = null;
+            if (!safe || !use.Confirmed || step - use.Step > 60 || accepted != use.Stamp) return false;
+            if (!open && changed == Changed)
+            {
+                Direct = use;
+                return false;
+            }
+            if (!open || changed != use.Stamp || direction is not (Ecs.DirectionalState.Front or Ecs.DirectionalState.Back))
+                return false;
+            Direction = direction;
+            Opener = use.Resident;
+            Run.Adopt();
+            return true;
+        }
     }
 
-    private sealed record Order(Entry Entry, Opener Owner, uint Offer, bool Open, long Stamp)
+    internal sealed record DirectUse(Opener Resident, uint Offer, ulong Step, long Stamp)
     {
+        internal bool Confirmed;
+
+        internal bool Accept(EntityId guest, uint offer, ulong step, bool accepted) =>
+            Confirmed = !Confirmed && accepted && step - Step == 1 && Resident.Entity == guest && Offer == offer;
+    }
+
+    internal sealed record Order(Entry Entry, Opener Owner, uint Offer, bool Open, long Stamp, bool Early)
+    {
+        internal Ecs.DirectionalState Direction => Entry.Direction ?? Owner.Swing;
         internal volatile bool Applied;
     }
 
     private readonly Dictionary<EntityId, Entry> doors = [];
-    private readonly HashSet<EntityId> manual = [];
+    internal readonly Dictionary<EntityId, (Opener Resident, uint Offer)?> manual = [];
     private readonly Dictionary<EntityId, Order> orders = [];
+    private readonly HashSet<(EntityId Host, EntityId Guest, uint Offer, ulong Due)> denied = [];
 
     public override void OnLoad()
     {
@@ -40,8 +85,8 @@ public sealed partial class DoorSense : Mod
             builders.Remove(e.Entity);
         });
         Events.On<ServerStoppingEvent>(_ => Reset());
-        Events.On<InteractEvent>(e => Manual(e.Host), EventPriority.Monitor, receiveCanceled: true);
-        Events.On<InteractionResultEvent>(e => Manual(e.Host));
+        Events.On<InteractEvent>(Interact, EventPriority.Lowest, receiveCanceled: true);
+        Events.On<InteractionResultEvent>(e => Result(e.Host, e.Guest, e.OfferId, e.Step, e.Accepted));
         Context.Tick.Pre += Before;
         Context.Tick.Post += After;
         Log.Info(dry ? "Trockenlauf" : "Automatik aktiv");
@@ -62,17 +107,66 @@ public sealed partial class DoorSense : Mod
         placements.Clear();
         joined.Clear();
         manual.Clear();
+        denied.Clear();
         orders.Clear();
     }
 
-    private void Manual(EntityId id)
+    internal static bool NativeAttempt(bool player, bool canceled, bool injected) =>
+        !player && !canceled && !injected;
+
+    internal static bool ClosedDoor(PlacedProp door, DoorStateResult state, bool toggled) =>
+        Standard(door) && state.Door == door.Entity && state.State == DoorOpenState.Closed && !toggled;
+
+    private void Interact(InteractEvent e)
     {
-        manual.Add(id);
+        var id = e.Host;
+        if (!NativeAttempt(e.ByPlayer, e.Canceled, e.Injected) ||
+            !Build.Available || !Bases.Available || !Storage || Gameplay.Status is not { Intercept: true } ||
+            Build.Prop(id) is not { } door || !Capabilities.Is("queries.doors") ||
+            !Ecs.TryGet(id, out Ecs.ServerToggleState t) || !ClosedDoor(door, Doors.State(id), t.state) || !Allowed(door) ||
+            World.Has(id, "InteractionLock") || World.Has(id, "InteractionKnowledgeLock") ||
+            !Ecs.TryGet(id, out Ecs.InteractionOfferRuntime o) || o.isDisabled || !o.isOffered || e.OfferId != o.offerId ||
+            !CanReadResidents || SelectResident(door, Survivors.List(), e.Guest) is not { } npc)
+        {
+            Manual(id);
+            return;
+        }
+        if (ResidentAttempt(id, npc, e.OfferId, e.Step, ReadMode(door), dry)) e.Cancel();
+    }
+
+    internal bool ResidentAttempt(EntityId id, Opener npc, uint offer, ulong step, Mode mode, bool simulate)
+    {
+        if (!simulate && mode is Mode.Players or Mode.Barn)
+        {
+            denied.Add((id, npc.Entity, offer, step + 1));
+            return true;
+        }
+        Manual(id, OpensForNpcs(mode) ? (npc, offer) : null);
+        return false;
+    }
+
+    internal void Result(EntityId host, EntityId guest, uint offer, ulong step, bool accepted)
+    {
+        if (denied.Remove((host, guest, offer, step)) && !accepted) return;
+        if (!doors.TryGetValue(host, out var entry) || entry.Direct?.Accept(guest, offer, step, accepted) != true)
+            Manual(host);
+    }
+
+    internal void ExpireDenied(ulong step)
+    {
+        if (denied.Count != 0) denied.RemoveWhere(d => d.Due <= step);
+    }
+
+    internal void Manual(EntityId id, (Opener Resident, uint Offer)? attempt = null)
+    {
+        if (!manual.TryAdd(id, attempt)) manual[id] = null;
+        if (doors.TryGetValue(id, out var entry)) entry.Direct = null;
         orders.Remove(id);
     }
 
     internal void Forget(EntityId id)
     {
+        if (denied.Count != 0) denied.RemoveWhere(d => d.Host == id || d.Guest == id);
         pending.Remove(id);
         doors.Remove(id);
         orders.Remove(id);
@@ -87,12 +181,26 @@ public sealed partial class DoorSense : Mod
     }
 
     internal static bool Standard(PlacedProp door) =>
-        (door.TemplateName.StartsWith("Prop_Door_Small_", StringComparison.Ordinal) ||
-         door.TemplateName.StartsWith("Prop_Door_Large_", StringComparison.Ordinal)) &&
-        door.TemplateName.EndsWith("_Crafted", StringComparison.Ordinal) &&
-        !door.TemplateName.Contains("Locked", StringComparison.OrdinalIgnoreCase) &&
-        !door.TemplateName.Contains("Secret", StringComparison.OrdinalIgnoreCase) &&
-        door.Flags.HasFlag(PropFlags.Placed) && door.ItemId != 0 && door.Template != Guid.Empty;
+        door.Flags.HasFlag(PropFlags.Placed) && door.ItemId != 0 && door.Template != Guid.Empty &&
+        (Watergate(door) || DoorModel(door.TemplateName));
+
+    private static bool DoorModel(string name) =>
+        name is "Prop_Door_Small_Quarters" or "Prop_Door_Large_Quarters"
+            or "Prop_Door_Small_Vukah" or "Prop_Door_Large_Vukah"
+            or "Prop_Door_Small_Iron" or "Prop_Door_Large_Iron"
+            or "Prop_Door_Small_Nation01" or "Prop_Door_Large_Nation01"
+            or "Prop_Door_Small_ColdHeights" or "Prop_Door_Pine_silver_Large_ColdHeights_Crafted"
+            or "Prop_Door_Small_Wetland_Bamboo" or "Prop_Door_Large_Wetland_Temple"
+            or "Prop_Door_Small_GardenFence_a" or "Prop_Door_Ancient_night_unlocked_PLAYER_CRAFTED"
+            or "Prop_Door_Large_Ancient" or "Prop_Door_Huge_Ancient_01"
+            or "Prop_Door_Round_Roughwood_Crafted" or "Prop_Door_Round_T1_Crafted"
+            or "Prop_Door_Round_Ancient_Crafted" or "Prop_Door_Round_Vault_Crafted"
+            or "_Prop_Door_HollowHalls_Fence" or "_Prop_Door_HollowHalls_Large" or "_Prop_Door_HollowHalls_Huge" ||
+        (name.StartsWith("Prop_Door_Small_", StringComparison.Ordinal) ||
+         name.StartsWith("Prop_Door_Large_", StringComparison.Ordinal)) &&
+        name.EndsWith("_Crafted", StringComparison.Ordinal) &&
+        !name.Contains("Locked", StringComparison.OrdinalIgnoreCase) &&
+        !name.Contains("Secret", StringComparison.OrdinalIgnoreCase);
 
     internal static bool SamePlayer(Player player, IReadOnlyList<Player> players)
     {
@@ -113,11 +221,17 @@ public sealed partial class DoorSense : Mod
     internal static bool AllowedSite(bool inBase, bool connected, int zones, int protections) =>
         inBase && !connected && zones == 0 && protections == 0;
 
+    private static bool Allowed(PlacedProp door) =>
+        Build.TemplateOf(door.ItemId) == door.Template &&
+        AllowedSite(Bases.At(door.Position) != null, World.Has(door.Entity, "LogicGraphNodeConnected"),
+            Gameplay.Zones.Count, Gameplay.ProtectedObjects.Count);
+
     internal static bool Clear(VoxelSightResult sight) => sight.Ok && sight.Visible;
 
-    internal static bool Expected(in Ecs.ServerToggleState toggle, Ecs.DirectionalState direction, long time, bool open) =>
+    internal static bool Expected(in Ecs.ServerToggleState toggle, Ecs.DirectionalState direction, long time, bool open,
+        Ecs.DirectionalState opened = Ecs.DirectionalState.Back) =>
         toggle.lastChange.value == time && toggle.state == open &&
-        direction == (open ? Ecs.DirectionalState.Back : Ecs.DirectionalState.Idle);
+        direction == (open ? opened : Ecs.DirectionalState.Idle);
 
     private static bool Finite(WorldPosition p) => double.IsFinite(p.X) && double.IsFinite(p.Y) && double.IsFinite(p.Z);
 
@@ -138,6 +252,7 @@ public sealed partial class DoorSense : Mod
 
     private void Before(in TickInfo tick)
     {
+        ExpireDenied(tick.Step);
         orders.Clear();
         try
         {
@@ -151,14 +266,14 @@ public sealed partial class DoorSense : Mod
                 joined.Clear();
                 builders.Clear();
                 pending.Clear();
-                foreach (var entry in doors.Values) entry.Run.Plan(tick.Clock, false, false, false, true);
+                foreach (var entry in doors.Values) entry.Stop(tick.Clock);
                 return;
             }
 
             var players = Players.All;
             UpdateBuilders(players);
             var candidates = new HashSet<EntityId>(doors.Keys);
-            candidates.UnionWith(manual);
+            candidates.UnionWith(manual.Keys);
             IReadOnlyList<SurvivorInfo>? roster = null;
             IReadOnlyList<AnimalInfo>? animals = null;
             bool scan = tick.Clock - lastScan >= 6 && Storage;
@@ -172,10 +287,12 @@ public sealed partial class DoorSense : Mod
             {
                 var id = player.Entity;
                 if (!player.InGame || id.IsNone) continue;
-                var target = Ecs.TryGet(id, out Ecs.SelectedTargets targets) ? Target(targets) : EntityId.None;
-                if (target.IsNone) continue;
-                candidates.Add(target);
-                if (builders.TryGetValue(id, out var builder) && builder.HoldingHammer) continue;
+                if (!Ecs.TryGet(id, out Ecs.SelectedTargets targets)) continue;
+                var target = Target(targets);
+                bool early = target.IsNone;
+                if (!early) candidates.Add(target);
+                else if (tick.Step % 3 != 0) continue;
+                if (HoldingHammer(id, Held)) continue;
                 var state = PlayerStates.Read(id);
                 if (state?.Check(PlayerStateId.InputContextualAction) != false ||
                     state.Check(PlayerStateId.InputContextualAction_Tap) != false ||
@@ -183,18 +300,31 @@ public sealed partial class DoorSense : Mod
                     state.Check(PlayerStateId.ActionInteract) != false ||
                     state.Check(PlayerStateId.ActionInteractHold) != false)
                 {
-                    manual.Add(target);
+                    if (!early) Manual(target);
                     continue;
                 }
-                bool found = Ecs.TryGet(id, out Ecs.ClientInteractionQuery query);
+                if (!Ecs.TryGet(id, out Ecs.ClientInteractionQuery query) || query.specialInteraction != 0 ||
+                    !World.TryGetPosition(id, out var from) || !Finite(from)) continue;
+                float speed = 0;
+                if (early)
+                {
+                    if (query.nearestOfferedInteractionOfferId != 0 || !Capabilities.Is("players.aim") ||
+                        !Ecs.Supports<Ecs.Velocity>() || !Ecs.TryGet(id, out Ecs.Velocity v) ||
+                        player.Aim is not { } aim) continue;
+                    var velocity = new Vector2(v.velocity.x, v.velocity.z);
+                    target = Approach(from, velocity, new(aim.Direction.X, aim.Direction.Z),
+                        static (a, b) => Queries.LineOfSightBetween(a, b, LineOfSight.Doors), Build.Prop);
+                    if (target.IsNone) continue;
+                    speed = velocity.Length();
+                    candidates.Add(target);
+                }
                 if (CanInteract(target, state.Check(PlayerStateId.AbilityCanInteract),
-                        state.Check(PlayerStateId.Dead), found ? query : null) &&
-                    SamePlayer(player, players) && World.TryGetPosition(id, out var from) && Finite(from))
-                    visitors.Add(new(player, from, target, query.nearestOfferedInteractionOfferId));
+                        state.Check(PlayerStateId.Dead), query) && SamePlayer(player, players))
+                    visitors.Add(new(player, from, target, early ? null : query.nearestOfferedInteractionOfferId, speed));
             }
             if (candidates.Count == 0) return;
 
-            List<WorldPosition>? actors = null;
+            List<(EntityId Entity, WorldPosition Position)>? actors = null;
             foreach (var id in candidates)
             {
                 if (pending.ContainsKey(id)) continue;
@@ -207,90 +337,156 @@ public sealed partial class DoorSense : Mod
                     !Ecs.TryGet(id, out Ecs.ServerToggleState t) ||
                     Doors.State(id) is not { Ok: true } state || state.IsOpen != t.state)
                 {
-                    if (doors.TryGetValue(id, out var missing)) missing.Run.Plan(tick.Clock, false, false, false, true);
+                    if (doors.TryGetValue(id, out var missing)) missing.Stop(tick.Clock);
                     continue;
                 }
 
                 var entry = Track(door, t.lastChange.value, offer.lastAcceptTime.value);
                 var run = entry.Run;
-                bool safe = !manual.Contains(id) && t.lastChange.value == entry.Changed &&
-                    offer.lastAcceptTime.value == entry.Accepted && !offer.isDisabled && offer.isOffered &&
-                    Build.TemplateOf(door.ItemId) == door.Template &&
-                    AllowedSite(Bases.At(door.Position) != null, World.Has(id, "LogicGraphNodeConnected"),
-                        Gameplay.Zones.Count, Gameplay.ProtectedObjects.Count);
+                bool allowed = !offer.isDisabled && offer.isOffered && Allowed(door);
+                bool handled = manual.TryGetValue(id, out var attempt);
+                var direction = entry.Direct != null && t.state && Ecs.TryGet(id, out Ecs.DirectionalInteraction d)
+                    ? d.state : Ecs.DirectionalState.Idle;
+                bool safe = entry.Observe(tick.Step, allowed && !handled && (entry.Direct == null || Storage), t.state, t.lastChange.value,
+                    offer.lastAcceptTime.value, direction);
+                if (safe && direction != Ecs.DirectionalState.Idle)
+                    Log.Info($"Tür {id} direkt von NPC {entry.Opener!.Entity} geöffnet bei {tick.Clock}");
+                if (allowed && attempt is { } use && !t.state && use.Offer == offer.offerId)
+                    entry.Begin(ReadMode(door), use.Resident, use.Offer, tick.Step, checked(tick.Clock * tick.ClockPeriod));
                 entry.Changed = t.lastChange.value;
                 entry.Accepted = offer.lastAcceptTime.value;
                 var owner = entry.Opener;
+                bool early = false;
                 if (owner != null && !owner.Current(players)) safe = false;
                 bool occupied = true;
                 if (run.State != Phase.Ready)
                 {
                     actors ??= Positions(players);
-                    occupied = Occupied(actors, door.Position);
+                    occupied = Occupied(actors, door);
                 }
                 if (safe && run.State == Phase.Ready && !t.state)
                 {
                     var mode = ReadMode(door);
-                    if (OpensForPlayers(mode) && Select(visitors, door, offer.offerId, Visible) is { } player)
-                        owner = new(player.Entity, player);
-                    if (owner == null && scan && OpensForNpcs(mode) && Capabilities.Is(Survivors.ReadCapability) &&
-                        Villagers.Available && Ecs.Supports<Ecs.ActiveNpcStateSaved>())
+                    if (OpensForPlayers(mode) && Select(visitors, door, offer.offerId, Visible) is { } visitor)
+                    {
+                        owner = new(visitor.Player.Entity, visitor.Player, Swing: Swing(door, visitor.Position));
+                        early = visitor.Offer == null;
+                    }
+                    if (owner == null && scan && OpensForNpcs(mode) && CanReadResidents)
                         owner = SelectResident(door, roster ??= Survivors.List());
                     if (owner == null && scan && OpensForAnimals(mode) && Animals.CanRead && Ecs.Supports<Ecs.AnimalSaved>())
                         owner = SelectAnimal(door, animals ??= Animals.List());
                 }
-                var action = run.Plan(tick.Clock, safe, t.state || (dry && run.State == Phase.Open),
-                    owner != null && run.State == Phase.Ready, occupied);
-                if (run.State == Phase.Stopped) entry.Opener = null;
+                if (Plan(entry, tick.Clock, tick.ClockPeriod, safe, t.state, occupied, owner, offer.offerId, early) is { } order)
+                    orders[id] = order;
                 if (run.State == Phase.Ready) doors.Remove(id);
-                if (action == null || owner == null) continue;
-                if (!action.Value && !owner.CanClose(Visible(owner.Entity, id)))
-                {
-                    run.Confirm(tick.Clock, false, false);
-                    entry.Opener = null;
-                    continue;
-                }
-                orders[id] = new(entry, owner, offer.offerId, action.Value, checked(tick.Clock * tick.ClockPeriod));
             }
         }
         catch
         {
             orders.Clear();
-            foreach (var entry in doors.Values) entry.Run.Plan(tick.Clock, false, false, false, true);
+            foreach (var entry in doors.Values) entry.Stop(tick.Clock);
             throw;
         }
         finally { manual.Clear(); }
     }
 
-    internal record struct Visitor(Player Player, WorldPosition Position, EntityId Target, uint Offer);
+    internal bool HoldingHammer(EntityId id, Func<EntityId, string?> held) =>
+        builders.TryGetValue(id, out var builder) ? builder.HoldingHammer : Hammer(held(id));
 
-    internal static Player? Select(List<Visitor> visitors, PlacedProp door, uint offer, Func<EntityId, EntityId, bool> visible)
+    internal Order? Plan(Entry entry, uint clock, long period, bool safe, bool open, bool occupied, Opener? owner, uint offer, bool early)
+    {
+        var run = entry.Run;
+        var action = run.Plan(clock, safe, open || (dry && run.State == Phase.Open),
+            owner != null && run.State == Phase.Ready, occupied);
+        if (run.State == Phase.Stopped)
+        {
+            entry.Opener = null;
+            entry.Direction = null;
+        }
+        if (action == null || owner == null) return null;
+        return new(entry, owner, offer, action.Value, checked(clock * period), early);
+    }
+
+    internal record struct Visitor(Player Player, WorldPosition Position, EntityId Target, uint? Offer, float Speed = 0);
+
+    private const double PlayerRange = 2.8;
+    private const double LargeRange = 3.4;
+
+    private static double HugeRange(float speed) => Math.Clamp(speed * 1.2, LargeRange, 6);
+
+    private static double Range(string name, Visitor visitor) =>
+        name is "_Prop_Door_HollowHalls_Huge" or "Prop_Door_Huge_Ancient_01"
+            ? visitor.Offer == null ? HugeRange(visitor.Speed) : LargeRange
+            : name.Contains("_Large_", StringComparison.Ordinal) || name == "_Prop_Door_HollowHalls_Large"
+                ? LargeRange : PlayerRange;
+
+    internal static Ecs.DirectionalState Swing(PlacedProp door, WorldPosition from)
+    {
+        var normal = Vector3.Transform(Vector3.UnitZ, door.Rotation);
+        double side = (from.X - door.Position.X) * normal.X + (from.Z - door.Position.Z) * normal.Z;
+        return side > 0 ? Ecs.DirectionalState.Front : Ecs.DirectionalState.Back;
+    }
+
+    internal static EntityId Approach(WorldPosition from, Vector2 velocity, Vector2 look,
+        Func<WorldPosition, WorldPosition, VoxelSightResult> ray, Func<EntityId, PlacedProp?>? prop = null)
+    {
+        if (velocity.LengthSquared() < 1 || look.LengthSquared() < 0.04f) return EntityId.None;
+        var path = Vector2.Normalize(velocity);
+        var view = Vector2.Normalize(look);
+        if (!(Vector2.Dot(path, view) >= 0.94f)) return EntityId.None;
+
+        var chest = new WorldPosition(from.X, from.Y + 1, from.Z);
+        double reach = HugeRange(velocity.Length());
+        EntityId Hit(Vector2 dir)
+        {
+            var result = ray(chest, new(chest.X + reach * dir.X, chest.Y, chest.Z + reach * dir.Y));
+            if (result.Visible || result.Door is not { State: DoorOpenState.Closed } door) return EntityId.None;
+            if (result.Ok) return door.Door;
+            if (result.Reason != "DoorShapeUnknown" ||
+                prop?.Invoke(door.Door) is not { TemplateName: "Prop_Door_Large_Iron" or "Prop_Door_Small_GardenFence_a" } gate ||
+                gate.Entity != door.Door) return EntityId.None;
+
+            var normal = Vector3.Transform(Vector3.UnitZ, gate.Rotation);
+            double x = gate.Position.X - from.X, z = gate.Position.Z - from.Z;
+            return Math.Abs(dir.X * normal.X + dir.Y * normal.Z) >= 0.7 &&
+                x * dir.X + z * dir.Y > 0 && Math.Abs(x * dir.Y - z * dir.X) <= 0.5
+                ? door.Door : EntityId.None;
+        }
+        var target = Hit(path);
+        return !target.IsNone && Hit(view) == target ? target : EntityId.None;
+    }
+
+    internal static bool StillTargeted(EntityId door, EntityId target, uint offered, uint selected, bool early) =>
+        Matches(door, target, offered, selected) || early && !door.IsNone && target.IsNone && selected == 0;
+
+    internal static Visitor? Select(List<Visitor> visitors, PlacedProp door, uint offer, Func<EntityId, EntityId, bool> visible)
     {
         foreach (var v in visitors)
-            if (Matches(door.Entity, v.Target, offer, v.Offer) && Inside(v.Position, door.Position, 2.2) &&
-                visible(v.Player.Entity, door.Entity)) return v.Player;
+            if (Matches(door.Entity, v.Target, offer, v.Offer ?? offer) && Inside(v.Position, door.Position, Range(door.TemplateName, v)) &&
+                visible(v.Player.Entity, door.Entity)) return v;
         return null;
     }
 
     private static bool Visible(EntityId player, EntityId door) =>
         Capabilities.Is("queries.line_of_sight") && Clear(Queries.VoxelLineOfSight(player, door, new VoxelSightOptions { SeeDoors = true }));
 
-    private static List<WorldPosition> Positions(IReadOnlyList<Player> players)
+    private static List<(EntityId Entity, WorldPosition Position)> Positions(IReadOnlyList<Player> players)
     {
         var actors = World.Find("Actor");
-        var positions = new List<WorldPosition>(actors.Count);
+        var positions = new List<(EntityId, WorldPosition)>(actors.Count);
         foreach (var p in players)
             if (p.InGame && !actors.Contains(p.Entity)) return [];
         foreach (var actor in actors)
         {
             if (!World.TryGetPosition(actor, out var position) || !Finite(position)) return [];
-            positions.Add(position);
+            positions.Add((actor, position));
         }
         return positions;
     }
 
-    internal static bool Occupied(List<WorldPosition> actors, WorldPosition door) =>
-        actors.Count == 0 || actors.Any(p => Inside(p, door, 3));
+    internal static bool Occupied(List<(EntityId Entity, WorldPosition Position)> actors, PlacedProp door) =>
+        actors.Count == 0 || actors.Any(p => p.Entity != door.Entity && Inside(p.Position, door.Position, 3));
 
     private void Apply(EcsProgramContext c)
     {
@@ -298,7 +494,7 @@ public sealed partial class DoorSense : Mod
             !c.TryGetWritable(out Ecs.ServerToggleState t) || !c.TryGetWritable(out Ecs.DirectionalInteraction d) ||
             !c.TryGet(out Ecs.InteractionOfferRuntime o) || !c.TryGet(out Ecs.CurrentTransform transform) ||
             o.isDisabled || !o.isOffered || o.lastAcceptTime.value != job.Entry.Accepted || o.offerId != job.Offer ||
-            !Expected(t, d.state, job.Entry.Changed, !dry && !job.Open)) return;
+            !Expected(t, d.state, job.Entry.Changed, !job.Open && (!dry || job.Entry.Direction != null), job.Direction)) return;
         var p = transform.transform.position;
         if (new WorldPosition(p.x / 4294967296d, p.y / 4294967296d, p.z / 4294967296d) != job.Entry.Door.Position) return;
         if (job.Owner.Animal is { } animal)
@@ -310,13 +506,13 @@ public sealed partial class DoorSense : Mod
             !npc.spawnPosition.Equals(job.Owner.Body.spawnPosition))) return;
         if (job.Open && job.Owner.Player != null && (!c.TryGetOther(job.Owner.Entity, out Ecs.SelectedTargets targets) ||
             !c.TryGetOther(job.Owner.Entity, out Ecs.ClientInteractionQuery query) || query.specialInteraction != 0 ||
-            !Matches(c.Entity, Target(targets), o.offerId, query.nearestOfferedInteractionOfferId))) return;
+            !StillTargeted(c.Entity, Target(targets), o.offerId, query.nearestOfferedInteractionOfferId, job.Early))) return;
         if (!dry)
         {
             t.state = job.Open;
             t.lastChange.value = job.Stamp;
             var original = d;
-            d.state = job.Open ? Ecs.DirectionalState.Back : Ecs.DirectionalState.Idle;
+            d.state = job.Open ? job.Direction : Ecs.DirectionalState.Idle;
             if (!c.TrySet(d)) return;
             if (!c.TrySet(t))
             {
@@ -335,9 +531,10 @@ public sealed partial class DoorSense : Mod
             bool verified = job.Applied && Players.Available && job.Owner.Current(Players.All) &&
                 Ecs.TryGet(id, out Ecs.InteractionOfferRuntime o) && o.lastAcceptTime.value == entry.Accepted &&
                 Ecs.TryGet(id, out Ecs.ServerToggleState t) && Ecs.TryGet(id, out Ecs.DirectionalInteraction d) &&
-                Expected(t, d.state, dry ? entry.Changed : job.Stamp, !dry && job.Open);
+                Expected(t, d.state, dry ? entry.Changed : job.Stamp, dry ? entry.Direction != null : job.Open, job.Direction);
             entry.Run.Confirm(tick.Clock, verified, job.Open);
             entry.Opener = verified && job.Open ? job.Owner : null;
+            entry.Direction = null;
             if (verified && !dry) entry.Changed = job.Stamp;
             Log.Info($"Tür {id}, Figur {job.Owner.Entity}, Angebot {job.Offer}: {(!verified ? "ungeklärt" : dry ? "würde" : "bestätigt")} {(job.Open ? "öffnen" : "schließen")} bei {tick.Clock}");
         }

@@ -53,10 +53,15 @@ public sealed partial class DoorSense
     private static long? Born(EntityId id) =>
         Ecs.TryGet(id, out Ecs.SpawnTime stamp) ? stamp.spawnTime.value : null;
 
+    internal static bool Watergate(PlacedProp door) =>
+        door.TemplateName is "Prop_Door_Small_Watergate" or "Prop_Door_Small_Watergate_02";
+
+    internal static Mode DefaultMode(PlacedProp door) => Watergate(door) ? Mode.Manual : Mode.Players;
+
     private Mode ReadMode(PlacedProp door)
     {
         if (!Storage || !Bases.Available) return Mode.Manual;
-        if (!EntityData.TryGet<Setting>(door.Entity, Key, out var saved)) return Mode.Players;
+        if (!EntityData.TryGet<Setting>(door.Entity, Key, out var saved)) return DefaultMode(door);
         // Kiln ordnet nach Nähe zu. Eine neu erzeugte Tür darf dabei keinen alten Modus erben.
         if (Bases.At(door.Position) is not { } site) return Mode.Manual;
         var spawn = Born(door.Entity);
@@ -64,16 +69,14 @@ public sealed partial class DoorSense
         if (!saved.Fits(door, site.Id.Value, spawn, Generation))
         {
             if (!dry) EntityData.Remove(door.Entity, Key);
-            return Mode.Players;
+            return DefaultMode(door);
         }
         return saved.Mode;
     }
 
     internal sealed record Opener(EntityId Entity, Player? Player, uint Npc = 0, Ecs.ActiveNpcStateSaved Body = default,
-        AnimalInfo? Animal = null)
+        AnimalInfo? Animal = null, Ecs.DirectionalState Swing = Ecs.DirectionalState.Back)
     {
-        internal bool CanClose(bool visible) => Player != null ? visible : Npc != 0 || Animal != null;
-
         internal bool Current(IReadOnlyList<Player> players) => Player != null ? SamePlayer(Player, players) :
             Animal != null ? Animals.CanRead && Animals.Find(Entity) is { } current &&
                 current.Template == Animal.Template && current.Home == Animal.Home :
@@ -100,14 +103,18 @@ public sealed partial class DoorSense
         npc.Unlocked && !npc.Entity.IsNone && activeId != 0 && npc.Id.Value == activeId &&
         home != Guid.Empty && npc.BaseId == home;
 
-    private static Opener? SelectResident(PlacedProp door, IReadOnlyList<SurvivorInfo> roster)
+    private static bool CanReadResidents => Capabilities.Is(Survivors.ReadCapability) &&
+        Villagers.Available && Ecs.Supports<Ecs.ActiveNpcStateSaved>();
+
+    private static Opener? SelectResident(PlacedProp door, IReadOnlyList<SurvivorInfo> roster, EntityId? guest = null)
     {
         if (Bases.At(door.Position) is not { } site) return null;
         foreach (var npc in roster)
             if (!npc.Entity.IsNone && npc.Unlocked && npc.BaseId == site.Id.Value &&
-                World.TryGetPosition(npc.Entity, out var pos) && Inside(pos, door.Position, 2.2) &&
+                (guest != null ? npc.Entity == guest :
+                    World.TryGetPosition(npc.Entity, out var pos) && Inside(pos, door.Position, 2.2) && Visible(npc.Entity, door.Entity)) &&
                 Villagers.Of(npc.Entity) is { } villager && Resident(npc, site.Id.Value, villager.NpcId) &&
-                Ecs.TryGet(npc.Entity, out Ecs.ActiveNpcStateSaved body) && Visible(npc.Entity, door.Entity))
+                Ecs.TryGet(npc.Entity, out Ecs.ActiveNpcStateSaved body))
                 return new(npc.Entity, null, npc.Id.Value, body);
         return null;
     }
